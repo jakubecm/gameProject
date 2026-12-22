@@ -18,6 +18,28 @@ namespace ColdShutdown.Tests.EditMode
             Assert.AreEqual(nodes.Count * HallContract.PodsPerTile, set.Aisles.Count);
             Assert.IsFalse(set.IsSingleNode);
             Assert.IsFalse(set.SingleNode.HasValue);
+            Assert.IsFalse(set.IsSingleAisle);
+            Assert.IsFalse(set.SingleAisle.HasValue);
+        }
+
+        [Test]
+        public void AisleClue_KeepsOnlyTheRacksOfItsTwoAisles()
+        {
+            var nodes = RunTestHalls.MapHall;
+            var first = new AisleId(nodes[1], HallAisle.North);
+            var second = new AisleId(nodes[4], HallAisle.South);
+            var clue = new AisleClue(first, second);
+            var set = CandidateSet.All(nodes);
+            set.Apply(clue);
+
+            Assert.AreEqual(2 * HallContract.PodRackSlots, set.Count);
+            CollectionAssert.AreEquivalent(new[] { first, second }, set.Aisles);
+            Assert.IsFalse(set.IsSingleAisle);
+            Assert.IsTrue(clue.Allows(new RackId(nodes[1], HallAisle.North, 3)));
+            Assert.IsFalse(clue.Allows(new RackId(nodes[1], HallAisle.South, 3)));
+            Assert.AreEqual(ClueKind.Aisle, clue.Kind);
+            Assert.AreEqual(clue.Key, new AisleClue(second, first).Key, "the order of the two aisles is not part of the clue");
+            Assert.Throws<ArgumentException>(() => new AisleClue(first, first));
         }
 
         [Test]

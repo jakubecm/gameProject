@@ -45,12 +45,25 @@ namespace ColdShutdown.Tests.EditMode.Run
         {
             var texts = Load();
             StringAssert.Contains("{rack}", texts.readoutTemplate);
-            StringAssert.Contains("{temperature}", texts.readoutTemplate);
+            StringAssert.DoesNotContain("{temperature}", texts.readoutTemplate, "the temperature comes only from the thermometer");
             StringAssert.Contains("{fans}", texts.readoutTemplate);
             StringAssert.Contains("{load}", texts.readoutTemplate);
             StringAssert.Contains("{row}", texts.hallRowClue);
             StringAssert.Contains("{first}", texts.powerClue);
             StringAssert.Contains("{second}", texts.powerClue);
+            StringAssert.Contains("{first}", texts.aisleClue);
+            StringAssert.Contains("{second}", texts.aisleClue);
+            StringAssert.Contains("{rack}", texts.thermometerRack);
+            StringAssert.Contains("{temperature}", texts.thermometerRack);
+            StringAssert.Contains("{temperature}", texts.thermometerOtherRack);
+            StringAssert.Contains("{temperature}", texts.thermometerRoom);
+            StringAssert.Contains("{aisle}", texts.notesAisle);
+            StringAssert.Contains("{aisles}", texts.notesAisles);
+            StringAssert.Contains("{readings}", texts.notesReturnLines);
+            StringAssert.Contains("{readings}", texts.notesFeeders);
+            StringAssert.Contains("{details}", texts.notesRackLine);
+            StringAssert.Contains("{fans}", texts.notesRackInspection);
+            StringAssert.Contains("{load}", texts.notesRackInspection);
             StringAssert.Contains("{percent}", texts.uplinkLine);
             StringAssert.Contains("{amps}", texts.feederReading);
             StringAssert.Contains("{seconds}", texts.stationLockedPrompt);

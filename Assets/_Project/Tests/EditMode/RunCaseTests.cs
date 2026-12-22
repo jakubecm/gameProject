@@ -140,6 +140,124 @@ namespace ColdShutdown.Tests.EditMode
         }
 
         [Test]
+        public void AisleClue_WithTheNodeFromTheOtherClues_LeavesExactlyOneAisle_OverAThousandSeeds()
+        {
+            foreach (var nodes in new[] { RunTestHalls.MapHall, RunTestHalls.Grid(3, 4), RunTestHalls.Grid(1, 2), RunTestHalls.Grid(4, 2) })
+            {
+                for (int seed = 0; seed < 1000; seed++)
+                {
+                    var runCase = RunCase.Create(nodes, seed);
+                    var candidates = CandidateSet.All(nodes);
+                    candidates.Apply(runCase.CreateHallRowClue());
+                    candidates.Apply(runCase.CreatePowerClue());
+                    Assert.IsFalse(candidates.IsSingleAisle, $"seed {seed}: the node alone leaves both aisles of it");
+                    candidates.Apply(runCase.CreateAisleClue());
+
+                    Assert.IsTrue(candidates.IsSingleAisle, $"seed {seed}: {candidates.Aisles.Count} aisles left");
+                    Assert.AreEqual(runCase.RogueRack.AisleId, candidates.SingleAisle.Value, $"seed {seed}");
+                    Assert.IsTrue(candidates.Contains(runCase.RogueRack), $"seed {seed}");
+                    Assert.AreEqual(HallContract.PodRackSlots, candidates.Count, $"seed {seed}: the whole aisle is left");
+                }
+            }
+        }
+
+        [Test]
+        public void AisleClue_AloneLeavesSeveralAisles_AndTheOrderOfTheClueDoesNotMatter()
+        {
+            var nodes = RunTestHalls.MapHall;
+            for (int seed = 0; seed < 1000; seed++)
+            {
+                var runCase = RunCase.Create(nodes, seed);
+
+                var alone = CandidateSet.All(nodes);
+                alone.Apply(runCase.CreateAisleClue());
+                CollectionAssert.AreEquivalent(new[] { runCase.HotAisleFirst, runCase.HotAisleSecond }, alone.Aisles, $"seed {seed}");
+
+                var routes = new[]
+                {
+                    new IClue[] { runCase.CreateAisleClue(), runCase.CreateHallRowClue(), runCase.CreatePowerClue() },
+                    new IClue[] { runCase.CreatePowerClue(), runCase.CreateAisleClue(), runCase.CreateHallRowClue() },
+                    new IClue[] { runCase.CreateHallRowClue(), runCase.CreateAisleClue() }, // the row and the aisle are already enough
+                };
+                foreach (var route in routes)
+                {
+                    var candidates = CandidateSet.All(nodes);
+                    foreach (var clue in route) candidates.Apply(clue);
+                    Assert.AreEqual(runCase.RogueRack.AisleId, candidates.SingleAisle, $"seed {seed}");
+                }
+
+                // The power room and the cooling plant without the row leave the rogue node's aisle and the relay node's: still two.
+                var noRow = CandidateSet.All(nodes);
+                noRow.Apply(runCase.CreatePowerClue());
+                noRow.Apply(runCase.CreateAisleClue());
+                Assert.AreEqual(2, noRow.Aisles.Count, $"seed {seed}");
+            }
+        }
+
+        [Test]
+        public void HotAisles_AreTheRogueAisleAndTheRelayAisle_InRandomOrder()
+        {
+            var nodes = RunTestHalls.MapHall;
+            int rogueFirst = 0;
+            for (int seed = 0; seed < 1000; seed++)
+            {
+                var runCase = RunCase.Create(nodes, seed);
+                var rogueAisle = runCase.RogueRack.AisleId;
+                var relayAisle = new AisleId(runCase.RelayNode, runCase.RelayAisle);
+                CollectionAssert.AreEquivalent(new[] { rogueAisle, relayAisle }, new[] { runCase.HotAisleFirst, runCase.HotAisleSecond });
+                if (runCase.HotAisleFirst == rogueAisle) rogueFirst++;
+                Assert.AreEqual(nodes.Count * HallContract.PodsPerTile, runCase.Aisles.Count);
+            }
+            Assert.That(rogueFirst, Is.InRange(400, 600), "the order must not give the rogue aisle away");
+        }
+
+        [Test]
+        public void ReturnLines_TheHotAislesReadHotInOneBand_EveryOtherAisleReadsNormal()
+        {
+            var nodes = RunTestHalls.MapHall;
+            var tuning = new RunTuning();
+            for (int seed = 0; seed < 1000; seed++)
+            {
+                var runCase = RunCase.Create(nodes, seed, tuning);
+                foreach (var aisle in runCase.Aisles)
+                {
+                    float temperature = runCase.GetReturnLineTemperature(aisle);
+                    if (runCase.IsHotAisle(aisle)) Assert.IsTrue(tuning.HotReturnLineTemperature.Contains(temperature), $"seed {seed} {aisle}: {temperature}");
+                    else Assert.IsTrue(tuning.NormalReturnLineTemperature.Contains(temperature), $"seed {seed} {aisle}: {temperature}");
+                    Assert.IsTrue(tuning.ReturnLineGaugeScale.Contains(temperature));
+                }
+                Assert.AreEqual(2, runCase.Aisles.Count(runCase.IsHotAisle));
+            }
+        }
+
+        [Test]
+        public void ReturnLines_AreTheSameForTheSameSeed_AndAnUnknownAisleIsRefused()
+        {
+            var nodes = RunTestHalls.MapHall;
+            var first = RunCase.Create(nodes, 7);
+            var second = RunCase.Create(nodes, 7);
+            foreach (var aisle in first.Aisles) Assert.AreEqual(first.GetReturnLineTemperature(aisle), second.GetReturnLineTemperature(aisle));
+            Assert.Throws<ArgumentException>(() => first.GetReturnLineTemperature(new AisleId(new HallNode("Z", 9), HallAisle.North)));
+        }
+
+        [Test]
+        public void AisleIds_PrintAndParse()
+        {
+            Assert.IsTrue(AisleId.TryParse("B2-N", out var aisle));
+            Assert.AreEqual("B2-N", aisle.ToString());
+            Assert.AreEqual(HallAisle.North, aisle.Aisle);
+            Assert.AreEqual(2, aisle.Node.Row);
+            Assert.IsTrue(AisleId.TryParse("AA10-S", out var wide));
+            Assert.AreEqual(HallAisle.South, wide.Aisle);
+            foreach (string bad in new[] { null, "", "B2", "B2-", "B2-X", "B2-N07", "-N" })
+            {
+                Assert.IsFalse(AisleId.TryParse(bad, out _), $"'{bad}' must not parse");
+            }
+            Assert.IsTrue(RackId.TryParse("B2-N07", out var rack));
+            Assert.AreEqual(aisle, rack.AisleId);
+        }
+
+        [Test]
         public void PowerClue_ListsRogueAndRelayInRandomOrder()
         {
             var nodes = RunTestHalls.MapHall;

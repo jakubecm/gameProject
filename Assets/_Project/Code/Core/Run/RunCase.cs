@@ -68,13 +68,18 @@ namespace ColdShutdown.Core
         private readonly HashSet<RackId> decoys;
         private readonly HashSet<RackId> openable;
         private readonly Dictionary<HallNode, float> feederAmps;
+        private readonly Dictionary<AisleId, float> returnLine;
 
         private RunCase(
             int seed, RunTuning tuning, IReadOnlyList<HallNode> nodes, RackId rogueRack, HallNode relayNode, HallAisle relayAisle,
             IReadOnlyList<RackId> decoyRacks, HallNode powerFirst, HallNode powerSecond, Dictionary<HallNode, float> feederAmps,
-            HashSet<RackId> openable)
+            HashSet<RackId> openable, AisleId hotFirst, AisleId hotSecond, Dictionary<AisleId, float> returnLine, IReadOnlyList<AisleId> aisles)
         {
             this.openable = openable;
+            HotAisleFirst = hotFirst;
+            HotAisleSecond = hotSecond;
+            this.returnLine = returnLine;
+            Aisles = aisles;
             Seed = seed;
             Tuning = tuning;
             Nodes = nodes;
@@ -113,6 +118,27 @@ namespace ColdShutdown.Core
         public HallNode PowerFirst { get; }
 
         public HallNode PowerSecond { get; }
+
+        /// <summary>The aisle of the rogue rack.</summary>
+        public AisleId RogueAisleId => RogueRack.AisleId;
+
+        /// <summary>The two hot aisles (the rogue aisle and the relay node's hot aisle) in the (random) order the clue gives them.</summary>
+        public AisleId HotAisleFirst { get; }
+
+        public AisleId HotAisleSecond { get; }
+
+        /// <summary>Every aisle of the hall: the nodes in the order given, north then south.</summary>
+        public IReadOnlyList<AisleId> Aisles { get; }
+
+        /// <summary>True when the aisle's return line reads in the hot band: the rogue aisle and the relay node's hot aisle.</summary>
+        public bool IsHotAisle(AisleId aisle) => aisle == HotAisleFirst || aisle == HotAisleSecond;
+
+        /// <summary>The temperature of an aisle's return line in degrees Celsius (what the cooling plant's gauges show).</summary>
+        public float GetReturnLineTemperature(AisleId aisle)
+        {
+            if (!returnLine.TryGetValue(aisle, out float temperature)) throw new ArgumentException($"{aisle} is not an aisle of this hall.", nameof(aisle));
+            return temperature;
+        }
 
         /// <summary>
         /// The racks whose door can be opened: the rogue rack, the decoys, the relay node's hot racks and a few random others
@@ -191,7 +217,27 @@ namespace ColdShutdown.Core
             Shuffle(others, random);
             foreach (var rack in others.Take(tuning.ExtraOpenableRacks)) open.Add(rack);
 
-            return new RunCase(seed, tuning, list, rogueRack, relayNode, relayAisle, decoyRacks, powerFirst, powerSecond, amps, open);
+            // The cooling plant (drawn last, so the cases made before it existed stay the same for every seed).
+            var rogueAisleId = rogueRack.AisleId;
+            var relayAisleId = new AisleId(relayNode, relayAisle);
+            bool swapAisles = random.Next(2) == 1;
+            var hotFirst = swapAisles ? relayAisleId : rogueAisleId;
+            var hotSecond = swapAisles ? rogueAisleId : relayAisleId;
+            var aisles = new List<AisleId>();
+            var returnLine = new Dictionary<AisleId, float>();
+            foreach (var node in list)
+            {
+                for (int pod = 0; pod < HallContract.PodsPerTile; pod++)
+                {
+                    var aisle = new AisleId(node, (HallAisle)pod);
+                    aisles.Add(aisle);
+                    var band = aisle == rogueAisleId || aisle == relayAisleId ? tuning.HotReturnLineTemperature : tuning.NormalReturnLineTemperature;
+                    returnLine[aisle] = Round(band.Lerp((float)random.NextDouble()), band);
+                }
+            }
+
+            return new RunCase(seed, tuning, list, rogueRack, relayNode, relayAisle, decoyRacks, powerFirst, powerSecond, amps, open,
+                hotFirst, hotSecond, returnLine, aisles);
         }
 
         private static void Shuffle<T>(IList<T> items, Random random)
@@ -247,8 +293,22 @@ namespace ColdShutdown.Core
             }
         }
 
+        /// <summary>
+        /// The front temperature of a rack that is not part of the hall (the security office's racks): a normal rack, the same every time for the
+        /// same <paramref name="key"/> (any number that tells the racks apart).
+        /// </summary>
+        public float GetBackgroundRackTemperature(int key)
+        {
+            var band = Tuning.NormalRackTemperature;
+            var random = new Random(StableHash.Combine(Seed, key));
+            return Round(band.Lerp((float)random.NextDouble()), band);
+        }
+
         /// <summary>The clue the network room gives: the rogue node's hall row.</summary>
         public HallRowClue CreateHallRowClue() => new HallRowClue(RogueNode.Row);
+
+        /// <summary>The clue the cooling plant gives: the two hot aisles, in random order.</summary>
+        public AisleClue CreateAisleClue() => new AisleClue(HotAisleFirst, HotAisleSecond);
 
         /// <summary>The clue the power room gives: the rogue node and the relay node, in random order.</summary>
         public PowerClue CreatePowerClue() => new PowerClue(PowerFirst, PowerSecond);

@@ -6,7 +6,7 @@ namespace ColdShutdown.Runtime
     /// <summary>What has been done at a rack so far.</summary>
     public enum RackStage
     {
-        /// <summary>Nothing: E inspects it; with the door open E connects to the management port.</summary>
+        /// <summary>Door open, nothing done: the first E looks inside (fans and load), then E connects to the management port.</summary>
         Idle = 0,
 
         /// <summary>The Breach minigame was solved: hold E to cut the network.</summary>
@@ -20,9 +20,10 @@ namespace ColdShutdown.Runtime
     }
 
     /// <summary>
-    /// What the player does at a rack of the hall (on the rack's body: the door has its own interactable on F). E reads the rack. With the door
-    /// open, E connects to the management port (placeholder Breach), then holding E cuts the network (3 s) and the power (5 s). The rogue rack
-    /// wins the run; any other rack is a wrong disconnect.
+    /// What the player does at a rack of the hall (on the rack's body: the door has its own interactable on F). The station only exists for the
+    /// player while the rack's door is open: a closed rack offers nothing on E (its temperature comes from the IR thermometer, <see cref="IrThermometer"/>).
+    /// With the door open, the first E looks inside (fans and load, written to the notes); then E connects to the management port (placeholder
+    /// Breach), and holding E cuts the network (3 s) and the power (5 s). The rogue rack wins the run; any other rack is a wrong disconnect.
     /// </summary>
     public class RackStation : RunStation
     {
@@ -33,6 +34,9 @@ namespace ColdShutdown.Runtime
 
         public RackStage Stage { get; private set; }
 
+        /// <summary>The player has looked inside this rack (the first E with the door open).</summary>
+        public bool HasInspected { get; private set; }
+
         /// <summary>Open door on a rack that opens: the connection is offered.</summary>
         private bool CanConnect => rack != null && rack.IsOpenable && rack.Door != null && rack.Door.IsOpen;
 
@@ -42,20 +46,21 @@ namespace ColdShutdown.Runtime
             id = rackId;
             rack = target;
             Stage = RackStage.Idle;
+            HasInspected = false;
 
-            // Opening the door shows the rack's front panel: with the door open E is the connection, so the readout comes by itself.
+            // The interactor skips a disabled component: the station is there only while the door of a rack that opens is open.
             if (rack != null && rack.Door != null) rack.Door.OpenChanged += OnDoorChanged;
+            RefreshEnabled();
         }
+
+        private void RefreshEnabled() => enabled = CanConnect;
 
         private void OnDestroy()
         {
             if (rack != null && rack.Door != null) rack.Door.OpenChanged -= OnDoorChanged;
         }
 
-        private void OnDoorChanged(RackDoor door, bool open)
-        {
-            if (open && Director != null && Director.IsPlaying) Inspect();
-        }
+        private void OnDoorChanged(RackDoor door, bool open) => RefreshEnabled();
 
         protected override string ReadyPrompt
         {
@@ -63,7 +68,7 @@ namespace ColdShutdown.Runtime
             {
                 var texts = Director.Texts;
                 string code = id.ToString();
-                if (Stage == RackStage.Disconnected || !CanConnect) return RunTexts.Fill(texts.rackInspectPrompt, "rack", code);
+                if (Stage == RackStage.Disconnected || !HasInspected) return RunTexts.Fill(texts.rackInspectPrompt, "rack", code);
                 switch (Stage)
                 {
                     case RackStage.Connected: return RunTexts.Fill(texts.rackCutNetworkPrompt, "rack", code);
@@ -85,7 +90,7 @@ namespace ColdShutdown.Runtime
         }
 
         // The lock only stops the connection: reading a rack is always possible.
-        public override string Prompt => IsLocked && CanConnect && Stage == RackStage.Idle ? base.Prompt : ReadyPrompt;
+        public override string Prompt => IsLocked && HasInspected && Stage == RackStage.Idle ? base.Prompt : ReadyPrompt;
 
         protected override bool LockBlocksUse => false;
 
@@ -96,7 +101,8 @@ namespace ColdShutdown.Runtime
         {
             if (Director == null || !Director.IsPlaying) return;
 
-            if (!CanConnect || Stage == RackStage.Disconnected)
+            if (!CanConnect) return; // a closed door: nothing to do at the rack
+            if (!HasInspected || Stage == RackStage.Disconnected)
             {
                 Inspect();
                 return;
@@ -119,17 +125,18 @@ namespace ColdShutdown.Runtime
             }
         }
 
-        /// <summary>The rack's readout as a message: temperature, fans and load.</summary>
+        /// <summary>The look inside the open rack, as a message and a line in the notes: fans and load (never the temperature).</summary>
         public void Inspect()
         {
             var texts = Director.Texts;
             var reading = Director.Case.GetReading(id);
             string text = RunTexts.Fill(texts.readoutTemplate,
                 "rack", id.ToString(),
-                "temperature", reading.TemperatureCelsius.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
                 "fans", texts.FansText(reading.Fans),
                 "load", texts.LoadText(reading.Load));
             Director.Overlay.Toast(text, 7f);
+            Director.NoteInspection(id);
+            HasInspected = true;
         }
 
         private void OnBreachResult(MinigameResult result)

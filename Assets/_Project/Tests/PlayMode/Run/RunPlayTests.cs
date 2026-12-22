@@ -75,6 +75,9 @@ namespace ColdShutdown.Tests.PlayMode.Run
 
         private void Disconnect(RackStation station)
         {
+            station.Act(); // the first E looks inside
+            Assert.IsTrue(station.HasInspected);
+            Assert.IsFalse(director.Panel.IsOpen, "looking inside does not connect");
             station.Act();
             Assert.IsTrue(director.Panel.IsOpen, "the connection opens the placeholder Breach");
             director.DebugSolvePlaceholder();
@@ -114,9 +117,33 @@ namespace ColdShutdown.Tests.PlayMode.Run
             director.DebugSolvePlaceholder();
             Assert.IsTrue(director.State.Clues.Any(clue => clue is HallRowClue));
 
+            // Cooling plant: one E on the return-line board reads all twelve lines into the notes and gives the aisle clue.
+            var board = Object.FindAnyObjectByType<ReturnLineBoard>();
+            Assert.IsNotNull(board, "the cooling plant has its return-line board");
+            Assert.AreEqual(runCase.Aisles.Count, board.Gauges.Count);
+            foreach (var aisle in runCase.Aisles)
+            {
+                var gauge = board.Gauges.Single(g => g.Label == aisle.Code);
+                Assert.AreEqual(runCase.Tuning.ReturnLineGaugeScale.Normalize(runCase.GetReturnLineTemperature(aisle)), gauge.Value, 1e-4f, $"the needle of {aisle}");
+            }
+            Assert.IsFalse(director.State.Log.HasReadReturnLines);
+            board.Interact(null);
+            Assert.IsTrue(director.State.Clues.Any(clue => clue is AisleClue));
+            Assert.AreEqual(runCase.Aisles.Count, director.State.Log.ReturnLines.Count);
+            Assert.IsTrue(director.State.Candidates.IsSingleAisle, "node + aisle clues leave one aisle");
+            Assert.AreEqual(runCase.RogueRack.AisleId, director.State.Candidates.SingleAisle.Value);
+            StringAssert.Contains(runCase.RogueRack.AisleId.Code, director.Notes.BuildText());
+            StringAssert.Contains("rogue rack is in aisle", director.Notes.BuildText());
+
             // A decoy: a wrong disconnect, the copy jumps.
             float before = director.State.Exfiltration;
-            Disconnect(OpenRack(runCase.Decoys.First()));
+            var decoy = runCase.Decoys.First();
+            Disconnect(OpenRack(decoy));
+            var observed = director.State.Log.FindRack(decoy);
+            Assert.IsNotNull(observed, "inspecting a rack puts it in the notes");
+            Assert.AreEqual(RackFans.Stopped, observed.Fans);
+            Assert.IsFalse(observed.Temperature.HasValue, "the temperature comes only from the thermometer");
+            StringAssert.Contains(decoy.ToString(), director.Notes.BuildText());
             Assert.AreEqual(1, director.State.WrongDisconnects);
             Assert.Greater(director.State.Exfiltration, before);
             Assert.AreEqual(RunPhase.Playing, director.State.Phase);
@@ -158,7 +185,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
         }
 
         [UnityTest]
-        public IEnumerator ARackWithADoor_CanBeInspectedAtItsDoor_AndConnectedToWhenOpen()
+        public IEnumerator ARackWithADoor_OffersNothingOnE_UntilTheDoorIsOpen_ThenInspectThenConnect()
         {
             yield return StartRun();
             var id = director.Case.RogueRack;
@@ -166,6 +193,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
             var station = rack.GetComponent<RackStation>();
             var doorCollider = rack.Door.GetComponentInChildren<Collider>();
             Assert.IsNotNull(doorCollider, "the door has a collider");
+            Assert.IsFalse(station.enabled, "a closed door: no station on E");
 
             // Stand in front of the door, on whichever side of the rack its leaf is.
             var target = doorCollider.bounds.center;
@@ -179,22 +207,98 @@ namespace ColdShutdown.Tests.PlayMode.Run
                 if (eyes.Focused is RackDoor) break;
             }
             Assert.IsInstanceOf<RackDoor>(eyes.Focused, "looking at the door of a rack");
-            Assert.AreSame(station, eyes.Companion, "E inspects the rack while F works the door");
             Assert.AreEqual(InteractKey.Secondary, eyes.Focused.Key);
-            Assert.AreEqual(InteractKey.Primary, eyes.Companion.Key);
-            StringAssert.Contains(id.ToString(), eyes.Companion.Prompt);
+            Assert.IsNull(eyes.Companion, "a closed rack cannot be inspected");
+
+            rack.Door.SetOpen(true);
+            Assert.IsTrue(station.enabled);
+            yield return null;
+            Assert.AreSame(station, eyes.Companion, "with the door open E works the rack while F works the door");
+            StringAssert.Contains("Inspect", station.Prompt);
 
             eyes.Companion.Interact(eyes);
             StringAssert.Contains(id.ToString(), director.Overlay.CurrentToast);
             StringAssert.Contains("Fans", director.Overlay.CurrentToast);
+            StringAssert.Contains("Load", director.Overlay.CurrentToast);
+            StringAssert.DoesNotContain("°C", director.Overlay.CurrentToast);
+            StringAssert.Contains("Connect", station.Prompt, "after the look inside E connects");
 
-            // Opening the door shows the readout by itself; with the door open E is the connection.
             rack.Door.SetOpen(false);
-            director.Overlay.Toast("x", 1f);
-            rack.Door.SetOpen(true);
-            StringAssert.Contains(id.ToString(), director.Overlay.CurrentToast);
-            StringAssert.Contains("Connect", station.Prompt);
+            Assert.IsFalse(station.enabled, "shutting the door takes the station away again");
             Object.Destroy(eyes.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator ARackThatDoesNotOpen_HasNothingOnE()
+        {
+            yield return StartRun();
+            var closed = director.HallRacks.First(pair => !pair.Value.IsOpenable).Value;
+            Assert.IsFalse(closed.GetComponent<RackStation>().enabled);
+        }
+
+        // Points the player's camera (the interactor's) at a point from a given eye position and measures with the thermometer in the same frame.
+        private bool Measure(Vector3 eye, Vector3 at, out float celsius, out string text, out RackId? hallRack)
+        {
+            var interactor = Object.FindAnyObjectByType<Interactor>();
+            interactor.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(at - eye));
+            Physics.SyncTransforms();
+            return director.Thermometer.TryMeasure(out celsius, out text, out hallRack);
+        }
+
+        [UnityTest]
+        public IEnumerator TheThermometer_ReadsTheRackUnderTheCrosshair_AndTheRoomForAnythingElse()
+        {
+            yield return StartRun();
+            var runCase = director.Case;
+            var tuning = runCase.Tuning;
+
+            foreach (var id in new[] { runCase.RogueRack, runCase.Decoys.First() })
+            {
+                var rack = director.HallRacks[id];
+                var target = rack.GetComponentInChildren<Collider>().bounds.center;
+                bool hit = false;
+                foreach (var side in new[] { rack.transform.forward, -rack.transform.forward, rack.transform.right, -rack.transform.right })
+                {
+                    var eye = new Vector3(target.x, 1.6f, target.z) + side * 1.2f;
+                    if (Measure(eye, target, out float celsius, out string text, out var seen) && seen == id)
+                    {
+                        Assert.AreEqual(runCase.GetReading(id).TemperatureCelsius, celsius, 1e-4f);
+                        StringAssert.Contains(id.ToString(), text);
+                        StringAssert.Contains("°C", text);
+                        hit = true;
+                        break;
+                    }
+                }
+                Assert.IsTrue(hit, $"no side of {id} gives a clear view of it");
+            }
+            Assert.IsTrue(tuning.RogueRackTemperature.Contains(runCase.GetReading(runCase.RogueRack).TemperatureCelsius));
+
+            // The floor under the player's feet is not a rack: the room.
+            var origin = Object.FindAnyObjectByType<Interactor>().transform.position;
+            Assert.IsTrue(Measure(origin, origin + Vector3.down, out float room, out string roomText, out var none));
+            Assert.AreEqual(tuning.RoomTemperature, room, 1e-4f);
+            Assert.IsFalse(none.HasValue);
+            StringAssert.Contains("Room", roomText);
+
+            // A rack that is not in the hall (security office) reads as a normal rack, not as the room.
+            var other = Object.FindObjectsByType<Rack>().FirstOrDefault(rack => !director.HallRacks.Values.Contains(rack));
+            if (other != null)
+            {
+                var target = other.GetComponentInChildren<Collider>().bounds.center;
+                bool hit = false;
+                foreach (var side in new[] { other.transform.forward, -other.transform.forward, other.transform.right, -other.transform.right })
+                {
+                    var eye = new Vector3(target.x, 1.6f, target.z) + side * 1.0f;
+                    if (Measure(eye, target, out float celsius, out _, out var seen) && celsius != tuning.RoomTemperature)
+                    {
+                        Assert.IsFalse(seen.HasValue);
+                        Assert.IsTrue(tuning.NormalRackTemperature.Contains(celsius), $"{celsius} is not a normal rack temperature");
+                        hit = true;
+                        break;
+                    }
+                }
+                Assert.IsTrue(hit, "a rack outside the hall must read as a normal rack");
+            }
         }
 
         [UnityTest]
@@ -203,7 +307,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
             yield return StartRun();
             yield return null;
             var stations = Object.FindObjectsByType<MonoBehaviour>().Where(b => b is RunStation && !(b is RackStation) || b is UplinkDisplay || b is PowerPanelDisplay).ToArray();
-            Assert.AreEqual(10, stations.Length, "eight stations and the two displays");
+            Assert.AreEqual(11, stations.Length, "nine stations (the return-line board among them) and the two displays");
 
             foreach (var behaviour in stations)
             {
@@ -269,7 +373,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             var stations = Object.FindObjectsByType<RunStation>().Where(station => !(station is RackStation)).ToArray();
-            Assert.AreEqual(8, stations.Length, "Trace, throttle and six feeders (the uplink and the panel are displays, not stations)");
+            Assert.AreEqual(9, stations.Length, "Trace, throttle, six feeders and the return-line board (the uplink and the panel are displays, not stations)");
             Assert.AreEqual(1, Object.FindObjectsByType<UplinkDisplay>().Length);
             Assert.AreEqual(1, Object.FindObjectsByType<PowerPanelDisplay>().Length);
             foreach (var station in stations)

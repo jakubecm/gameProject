@@ -16,6 +16,50 @@ namespace ColdShutdown.Core
         South = 1,
     }
 
+    /// <summary>One aisle (pod) of one node, for example <c>B2-N</c>: the thing the cooling plant's return lines are measured on.</summary>
+    public readonly struct AisleId : IEquatable<AisleId>
+    {
+        public AisleId(HallNode node, HallAisle aisle)
+        {
+            Node = node;
+            Aisle = aisle;
+        }
+
+        public HallNode Node { get; }
+
+        public HallAisle Aisle { get; }
+
+        /// <summary>For example "B2-N".</summary>
+        public string Code => Node.Code + "-" + (Aisle == HallAisle.North ? "N" : "S");
+
+        /// <summary>Reads "B2-N".</summary>
+        public static bool TryParse(string text, out AisleId aisle)
+        {
+            aisle = default;
+            if (string.IsNullOrEmpty(text)) return false;
+
+            string[] parts = text.Split('-');
+            if (parts.Length != 2 || parts[1].Length != 1) return false;
+            if (!HallNode.TryParse(parts[0], out var node)) return false;
+            if (parts[1][0] == 'N') aisle = new AisleId(node, HallAisle.North);
+            else if (parts[1][0] == 'S') aisle = new AisleId(node, HallAisle.South);
+            else return false;
+            return true;
+        }
+
+        public bool Equals(AisleId other) => Node.Equals(other.Node) && Aisle == other.Aisle;
+
+        public override bool Equals(object obj) => obj is AisleId other && Equals(other);
+
+        public override int GetHashCode() => StableHash.Combine(Node.GetHashCode(), (int)Aisle);
+
+        public override string ToString() => Code;
+
+        public static bool operator ==(AisleId left, AisleId right) => left.Equals(right);
+
+        public static bool operator !=(AisleId left, AisleId right) => !left.Equals(right);
+    }
+
     /// <summary>One hall tile by its grid code: column letters and a row number ("B2" is column B, row 2).</summary>
     public readonly struct HallNode : IEquatable<HallNode>
     {
@@ -100,6 +144,9 @@ namespace ColdShutdown.Core
         public HallNode Node { get; }
 
         public HallAisle Aisle { get; }
+
+        /// <summary>The aisle this rack stands in.</summary>
+        public AisleId AisleId => new AisleId(Node, Aisle);
 
         /// <summary>1 to <see cref="HallContract.PodRackSlots"/>.</summary>
         public int Number { get; }

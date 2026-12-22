@@ -17,6 +17,9 @@ namespace ColdShutdown.Core
 
         public bool Contains(float value) => value >= Min && value <= Max;
 
+        /// <summary>Where <paramref name="value"/> lies in the range: 0 at Min, 1 at Max, kept between.</summary>
+        public float Normalize(float value) => Max <= Min ? 0f : Math.Min(1f, Math.Max(0f, (value - Min) / (Max - Min)));
+
         /// <summary>The value at <paramref name="t"/> (0 = Min, 1 = Max).</summary>
         public float Lerp(float t) => Min + (Max - Min) * t;
     }
@@ -89,6 +92,21 @@ namespace ColdShutdown.Core
 
         public ValueRange RogueRackTemperature = new ValueRange(45f, 50f);
 
+        // ---- Cooling plant: return-line temperature of each aisle in degrees Celsius ----
+
+        public ValueRange NormalReturnLineTemperature = new ValueRange(26f, 36f);
+
+        /// <summary>The rogue aisle and the relay node's hot aisle both read in this band, independently, so they cannot be ranked.</summary>
+        public ValueRange HotReturnLineTemperature = new ValueRange(46f, 56f);
+
+        /// <summary>What the return-line gauges can show (the needle's full sweep); the six dials of the cooling panel use the same scale.</summary>
+        public ValueRange ReturnLineGaugeScale = new ValueRange(20f, 60f);
+
+        // ---- IR thermometer ----
+
+        /// <summary>What the thermometer reads on anything that is not a hall rack (the air of the building).</summary>
+        public float RoomTemperature = 21f;
+
         /// <summary>Checks the numbers; the generator, the clock and the state call it.</summary>
         public void Validate()
         {
@@ -100,6 +118,11 @@ namespace ColdShutdown.Core
             if (MinDecoys < 0 || MaxDecoys < MinDecoys) throw new ArgumentException("Decoy counts are not valid.");
             if (MaxDecoys > HallContract.PodRackSlots - 5) throw new ArgumentException("There are not enough racks in an aisle for that many decoys.");
             if (ExtraOpenableRacks < 0) throw new ArgumentException("ExtraOpenableRacks cannot be negative.");
+            if (ReturnLineGaugeScale.Min > NormalReturnLineTemperature.Min || ReturnLineGaugeScale.Max < HotReturnLineTemperature.Max)
+            {
+                throw new ArgumentException("The return-line gauge scale must contain the normal and the hot band.");
+            }
+            if (NormalReturnLineTemperature.Max >= HotReturnLineTemperature.Min) throw new ArgumentException("The normal and the hot return-line bands overlap.");
             if (StationLockSeconds < 0f || NetworkCutSeconds < 0f || PowerCutSeconds < 0f) throw new ArgumentException("Station times cannot be negative.");
         }
     }

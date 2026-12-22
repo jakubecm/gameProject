@@ -57,8 +57,8 @@ intersect in exactly one node, the rogue node.
 | --- | --- | --- |
 | Network (MeetMeRoom) | **Trace** minigame: follow the outgoing stream back through the switches. Also: throttle the uplink (slows the copy for a while; cooldown) | Hall row of the rogue node |
 | Power (PowerRoom) | Clamp meter on each node's feeder. The panel display says all nominal (the lie) | Two nodes with high draw: rogue + relay, in random order, same band (they can't be ranked) |
-| Hall | Inspect racks (later: thermal camera), open the hot ones, read the load. **Breach** minigame on the management port uploads the kill program, then hold to cut network and power | The rack; win |
-| Cooling (CoolingPlant) | Read analog gauges (`AnalogGauge`) on each aisle's return line | Hot aisles: rogue aisle + relay aisle |
+| Hall | Point the **IR thermometer** at racks (hold `T` / right mouse), open the 2-3 hot ones (`F` on the door) and inspect them (`E`: fans and load). **Breach** minigame on the management port uploads the kill program, then hold to cut network and power | The rack; win |
+| Cooling (CoolingPlant) | **Return-line board** by the aisle: twelve dials (`AnalogGauge`), one per aisle; `E` reads the whole board into the notes. The old six-dial panel on the back wall lies (needles normal, plate "all readings nominal") | `AisleClue`: the two hot aisles (rogue aisle + relay aisle, same band, random order) |
 | Break room PC (Office) | Knowledge Base articles (how to tell rogue / relay / decoy, the failover rule, codes). Security app: **Password** login as the missing technician | Exclusions (door log: aisles sealed), codes, aisle access |
 | Storage (StorageRoom) | Locked cage, code from the Knowledge Base | Tools: clamp meter, thermal camera |
 | Security (SecurityOffice) | **Footage** minigame: scrub recordings, find the loop the AI hid, or the technician entering an aisle. Lockers: his badge and notes | Aisle, by another route; badge |
@@ -88,8 +88,11 @@ one at a time, through the same result contract.
 
 - `RunCase` / case generator: seed + hall node codes -> rogue rack, relay node, decoys, per-node power readings,
   per-rack readings (table above). Deterministic per seed.
-- Clues: `HallRowClue`, `PowerClue` (two nodes), later `AisleClue`, `ExclusionClue`. A candidate set (nodes, aisles,
-  racks) that clues narrow; it can tell when one node is left.
+- Clues: `HallRowClue`, `PowerClue` (two nodes), `AisleClue` (two aisles), later `ExclusionClue`. A candidate set (nodes,
+  aisles, racks) that clues narrow; it can tell when one node and when one aisle is left. Row + power + aisle leave exactly
+  the rogue aisle (tested over 1000 seeds); because the relay node is always in another row, row + aisle is already
+  enough, power + aisle alone leaves two aisles. `RunLog` (pure): the return-line readings, feeder currents and racks
+  looked at (thermometer temperature, fans, load); the notes show it.
 - `ExfiltrationClock`: progress 0-1, base duration 16 min (Normal), rate multiplier, `Throttle()` (x0.5 for 60 s,
   120 s cooldown), `WrongDisconnect()` (+8 % now, rate x1.25, stacks). Pure: advanced by `Tick(deltaSeconds)`.
 - `RunState`: Briefing -> Playing -> Won / Lost, elapsed time, clues found, wrong disconnects, seed. C# events:
@@ -102,13 +105,23 @@ one at a time, through the same result contract.
   F1 seed), configures the racks, places the prototype stations, ticks the clock, raises the events.
 - Racks: the case decides which racks are openable: the rogue rack, the decoys, the relay node's hot racks and a few
   random others (so an openable door gives nothing away). Adapt `RackPlacement` for this; keep its other rules.
-- Any rack: `E` Inspect shows its readout (table above) as a short on-screen text. Open (existing rack door) then
-  `E` Connect to management port -> placeholder Breach -> hold `E` 3 s "Cut network", then hold 5 s "Cut power".
+- Racks: a rack's **temperature comes only from the IR thermometer** (`IrThermometer`: hold `T` or the right mouse
+  button; the front temperature of the hall rack under the crosshair, a normal rack temperature for the security
+  office's racks, the room temperature (`RunTuning.RoomTemperature`) for anything else; a rack held in view is written to
+  the notes). `E` on a rack works only with its door open (`F` opens it): the first `E` is Inspect (fans and load,
+  also written to the notes, never the temperature), after that `E` Connect to management port -> placeholder Breach ->
+  hold `E` 3 s "Cut network", then hold 5 s "Cut power". Closed racks offer nothing on `E`.
   Rogue rack -> Won. Any other rack -> `WrongDisconnect` and a terminal-style message from the AI.
 - Network room (MeetMeRoom): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
   display** showing exfiltration %, and a **throttle** switch (uses `Throttle()`, shows cooldown).
 - Power room (PowerRoom): six **feeder** interactables (one per node, labelled A1...B3): `E` = clamp reading in
   amperes; a **panel display** showing every feeder as nominal. Reading both high feeders gives `PowerClue`.
+- Cooling plant (CoolingPlant): the **return-line board** (`ReturnLineBoard`, 12 `AnalogGauge` dials, north aisles on the top
+  row, one column per node; the needles show the real values, normal band 26-36 °C, hot 46-56 °C on a 20-60 °C scale)
+  and the lying panel plate. One `E` reads the whole board: all twelve readings go to the notes and the player gets
+  `AisleClue` (both hot aisles, in random order). The thermometer starts with the player for now (later: storage).
+- Notes (Tab): possible nodes and aisles (listed when four or fewer), the return-line and feeder readings, and the racks
+  looked at (once the aisle is known only that aisle's, "n of 28").
 - Placement: prototype stations are spawned at run time in the built rooms of that type (use their `TerminalSlot`
   markers, otherwise along a wall outside the keep-clear cross). Simple primitives with labels are fine. Do not
   hand-edit room prefabs; real props come later from the world tools.
@@ -139,7 +152,7 @@ cooldown, wrong-disconnect stacking, end at 100 %); state transitions. Keep Runt
 
 ### Out of scope for step 1
 
-Real minigames (Trace, Breach, Footage), cooling, break-room PC clues, storage, security office, thermal camera, AI
+Real minigames (Trace, Breach, Footage), break-room PC clues, storage, security office, thermal camera, AI
 message pool, audio, the technician.
 
 ## Later steps (one branch each)
@@ -147,7 +160,7 @@ message pool, audio, the technician.
 2. Real **Trace** minigame replaces the placeholder in the network room.
 3. Real **Breach** minigame replaces the placeholder at the rack.
 4. Clamp meter as a tool the player must find (storage cage + code from the Knowledge Base).
-5. Cooling plant gauges -> `AisleClue`.
+5. Cooling plant return lines -> `AisleClue` (done, with the IR thermometer and the rack inspection change: branch `feature/core-loop`).
 6. Break-room PC: Security app (Password as the technician) -> door log exclusions + aisle access; Knowledge Base articles.
 7. Security office: **Footage** minigame + lockers.
 8. Thermal camera.

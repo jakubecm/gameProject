@@ -9,6 +9,7 @@ namespace ColdShutdown.Core
     {
         HallRow = 0,
         Power = 1,
+        Aisle = 2,
     }
 
     /// <summary>
@@ -68,6 +69,30 @@ namespace ColdShutdown.Core
     }
 
     /// <summary>
+    /// The cooling plant's clue: two aisles of the hall run hot (their return lines). One is the rogue aisle, the other the relay node's hot
+    /// aisle. They read in the same band, so the clue cannot say which is which; the node from the other clues does.
+    /// </summary>
+    public sealed class AisleClue : IClue
+    {
+        public AisleClue(AisleId first, AisleId second)
+        {
+            if (first == second) throw new ArgumentException("The two aisles must differ.", nameof(second));
+            First = first;
+            Second = second;
+        }
+
+        public AisleId First { get; }
+
+        public AisleId Second { get; }
+
+        public ClueKind Kind => ClueKind.Aisle;
+
+        public string Key => "aisle:" + string.Join(",", new[] { First.Code, Second.Code }.OrderBy(code => code, StringComparer.Ordinal));
+
+        public bool Allows(RackId rack) => rack.AisleId == First || rack.AisleId == Second;
+    }
+
+    /// <summary>
     /// The racks the rogue rack can still be. Starts as every rack of every node; clues narrow it. It can tell when
     /// one node (and later one aisle, one rack) is left.
     /// </summary>
@@ -110,8 +135,13 @@ namespace ColdShutdown.Core
         }
 
         /// <summary>The (node, aisle) pairs that still hold a candidate rack.</summary>
-        public IReadOnlyList<(HallNode Node, HallAisle Aisle)> Aisles =>
-            racks.Select(rack => (rack.Node, rack.Aisle)).Distinct().ToList();
+        public IReadOnlyList<AisleId> Aisles => racks.Select(rack => rack.AisleId).Distinct().ToList();
+
+        /// <summary>True when every candidate rack is in the same aisle.</summary>
+        public bool IsSingleAisle => racks.Count > 0 && racks.All(rack => rack.AisleId == racks[0].AisleId);
+
+        /// <summary>The aisle that is left, or null while there is not exactly one (or none) left.</summary>
+        public AisleId? SingleAisle => IsSingleAisle ? racks[0].AisleId : (AisleId?)null;
 
         /// <summary>True when every candidate rack is in the same node.</summary>
         public bool IsSingleNode => racks.Count > 0 && racks.All(rack => rack.Node == racks[0].Node);

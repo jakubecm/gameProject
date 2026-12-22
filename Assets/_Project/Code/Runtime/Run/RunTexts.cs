@@ -48,6 +48,16 @@ namespace ColdShutdown.Runtime
         public string traceLockedMessage;
         public string hallRowClue;
         public string powerClue;
+        public string aisleClue;
+        public string returnBoardLabel;
+        public string returnBoardPrompt;
+        public string returnBoardReadPrompt;
+        public string coolingPanelTitle;
+        public string coolingPanelStatus;
+
+        public string thermometerRack;
+        public string thermometerOtherRack;
+        public string thermometerRoom;
 
         public string uplinkLabel;
         public string uplinkLine;
@@ -69,6 +79,17 @@ namespace ColdShutdown.Runtime
         public string notesExfiltration;
         public string notesNoClues;
         public string notesCandidates;
+        public string notesAisles;
+        public string notesAislesMany;
+        public string notesAisle;
+        public string notesReturnLines;
+        public string notesFeeders;
+        public string notesRacksAisle;
+        public string notesRacksAll;
+        public string notesRackLine;
+        public string notesRackTemperature;
+        public string notesRackInspection;
+        public string notesNoRacks;
         public string notesWrong;
         public string notesClose;
 

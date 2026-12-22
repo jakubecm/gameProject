@@ -79,6 +79,9 @@ namespace ColdShutdown.Core
 
         public CandidateSet Candidates { get; }
 
+        /// <summary>What the player has measured and read (the notes show it).</summary>
+        public RunLog Log { get; } = new RunLog();
+
         public RunPhase Phase { get; private set; } = RunPhase.Briefing;
 
         public RunEndReason EndReason { get; private set; }

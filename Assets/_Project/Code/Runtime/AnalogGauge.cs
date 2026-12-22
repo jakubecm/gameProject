@@ -34,6 +34,14 @@ namespace ColdShutdown.Runtime
             }
         }
 
+        /// <summary>For gauges made at run time (the return-line board): the needle to turn, what the gauge measures and where the needle starts.</summary>
+        public void Configure(Transform needleTransform, string gaugeLabel, float reading)
+        {
+            needle = needleTransform;
+            label = gaugeLabel;
+            Value = reading;
+        }
+
         private void OnEnable() => Apply();
 
         private void Apply()

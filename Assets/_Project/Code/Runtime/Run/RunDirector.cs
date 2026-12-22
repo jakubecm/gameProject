@@ -29,6 +29,7 @@ namespace ColdShutdown.Runtime
         private RunOverlay overlay;
         private PlaceholderMinigamePanel panel;
         private NotesOverlay notes;
+        private IrThermometer thermometer;
         private RunCase runCase;
         private RunState state;
         private int? pendingSeed;
@@ -36,6 +37,7 @@ namespace ColdShutdown.Runtime
         private int escapeFrame = -1;
         private readonly HashSet<HallNode> feedersRead = new HashSet<HallNode>();
         private readonly Dictionary<RackId, Rack> hallRacks = new Dictionary<RackId, Rack>();
+        private readonly Dictionary<Rack, RackId> rackIds = new Dictionary<Rack, RackId>();
 
         private PlayerInputReader input;
         private Interactor interactor;
@@ -58,9 +60,33 @@ namespace ColdShutdown.Runtime
 
         public PlaceholderMinigamePanel Panel => panel;
 
+        public IrThermometer Thermometer => thermometer;
+
+        public NotesOverlay Notes => notes;
+
         public LevelBuilder LevelBuilder => levelBuilder;
 
         public IReadOnlyDictionary<RackId, Rack> HallRacks => hallRacks;
+
+        /// <summary>The id of a hall rack; false for a rack that is not in the hall (the security office's).</summary>
+        public bool TryGetRackId(Rack rack, out RackId id)
+        {
+            id = default;
+            return rack != null && rackIds.TryGetValue(rack, out id);
+        }
+
+        /// <summary>The player can act in the world: the run is being played, no panel of the run is open and the input is not taken by a terminal.</summary>
+        public bool PlayerCanAct
+        {
+            get
+            {
+                if (!IsPlaying || uiDepth > 0 || Time.timeScale <= 0f) return false;
+                var flow = Flow;
+                if (flow != null && flow.State != GameState.Playing) return false;
+                if (input == null) input = FindAnyObjectByType<PlayerInputReader>();
+                return input == null || input.InputEnabled;
+            }
+        }
 
         /// <summary>Debug: the clock does not advance.</summary>
         public bool ClockFrozen { get; set; }
@@ -85,6 +111,9 @@ namespace ColdShutdown.Runtime
             notes = new GameObject("Notes Overlay").AddComponent<NotesOverlay>();
             notes.transform.SetParent(transform, false);
             notes.Init(this);
+            thermometer = new GameObject("IR Thermometer").AddComponent<IrThermometer>();
+            thermometer.transform.SetParent(transform, false);
+            thermometer.Init(this);
         }
 
         private void OnEnable()
@@ -131,6 +160,7 @@ namespace ColdShutdown.Runtime
         {
             ResetUi();
             hallRacks.Clear();
+            rackIds.Clear();
             feedersRead.Clear();
             state = null;
             runCase = null;
@@ -155,6 +185,7 @@ namespace ColdShutdown.Runtime
             foreach (var pair in RackPlacement.ApplyCase(builder.GetComponentsInChildren<Rack>(), runCase, plan, builder.transform, LevelBuilder.RackSeed))
             {
                 hallRacks[pair.Key] = pair.Value;
+                rackIds[pair.Value] = pair.Key;
                 var station = pair.Value.GetComponent<RackStation>() ?? pair.Value.gameObject.AddComponent<RackStation>();
                 station.Init(this, pair.Key, pair.Value);
             }
@@ -212,11 +243,38 @@ namespace ColdShutdown.Runtime
         {
             float amps = runCase.GetFeederAmps(node);
             feedersRead.Add(node);
+            state.Log.RecordFeeder(node, amps);
             if (feedersRead.Contains(runCase.RogueNode) && feedersRead.Contains(runCase.RelayNode)) ReportClue(runCase.CreatePowerClue());
             return amps;
         }
 
         public bool HasReadFeeder(HallNode node) => feedersRead.Contains(node);
+
+        /// <summary>
+        /// The return-line board: reads all twelve return lines into the notes and gives the aisle clue (the two aisles that run hot).
+        /// Returns the clue, also when the player had it already.
+        /// </summary>
+        public AisleClue ReadReturnLines()
+        {
+            state.Log.RecordReturnLines(runCase.Aisles.Select(aisle => (aisle, runCase.GetReturnLineTemperature(aisle))));
+            var clue = runCase.CreateAisleClue();
+            ReportClue(clue);
+            return clue;
+        }
+
+        /// <summary>The player looked inside an open rack (fans and load).</summary>
+        public void NoteInspection(RackId rack)
+        {
+            if (state == null) return;
+            var reading = runCase.GetReading(rack);
+            state.Log.RecordInspection(rack, reading.Fans, reading.Load);
+        }
+
+        /// <summary>The IR thermometer was held on a hall rack long enough to read it: the front temperature goes to the notes.</summary>
+        public void NoteTemperature(RackId rack, float celsius)
+        {
+            if (state != null) state.Log.RecordTemperature(rack, celsius);
+        }
 
         /// <summary>The sentence a clue is shown as, from the texts file.</summary>
         public string ClueSentence(IClue clue)
@@ -227,6 +285,8 @@ namespace ColdShutdown.Runtime
                     return RunTexts.Fill(texts.hallRowClue, "row", row.Row.ToString());
                 case PowerClue power:
                     return RunTexts.Fill(texts.powerClue, "first", power.First.Code, "second", power.Second.Code);
+                case AisleClue aisle:
+                    return RunTexts.Fill(texts.aisleClue, "first", aisle.First.Code, "second", aisle.Second.Code);
                 default:
                     return clue.Key;
             }
@@ -300,7 +360,7 @@ namespace ColdShutdown.Runtime
             if (runCase == null) return "No run.";
             string decoys = string.Join(", ", runCase.Decoys.Select(rack => rack.ToString()));
             return $"Seed {runCase.Seed}\nRogue rack: {runCase.RogueRack}\nRelay node: {runCase.RelayNode} (hot aisle {runCase.RelayAisle})\n" +
-                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nOpenable racks: {runCase.OpenableRacks.Count}";
+                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}";
         }
 
         public void DebugAddExfiltration(float amount)
