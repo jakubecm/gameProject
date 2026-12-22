@@ -26,6 +26,10 @@ namespace ColdShutdown.Runtime
         private int mapPlayerRow = int.MinValue;
         private bool mapDirty = true;
 
+        private RunDirector runDirector;
+        private bool showSolution;
+        private string seedText = "";
+
         private Rect windowRect = new Rect(20f, 20f, 460f, 100f);
         private GUIStyle mapStyle;
 
@@ -67,6 +71,10 @@ namespace ColdShutdown.Runtime
             // In the intro, the menus and the pause screen the cursor is free and the player already stands still: leave both alone.
             var flow = FindAnyObjectByType<GameFlow>();
             if (flow != null && flow.State != GameState.Playing) return;
+
+            // A panel of the run (briefing, minigame) has the mouse: the debug window must not give the player back to the game.
+            runDirector = FindAnyObjectByType<RunDirector>();
+            if (runDirector != null && runDirector.ConsumesEscape) return;
 
             // The player stands still while this window needs the mouse.
             var reader = FindAnyObjectByType<PlayerInputReader>();
@@ -118,6 +126,8 @@ namespace ColdShutdown.Runtime
 
             GUILayout.Label($"{1f / Mathf.Max(frameTime, 0.0001f):0} FPS  ({frameTime * 1000f:0.0} ms)");
 
+            DrawRun();
+
             // What the crosshair was on when this window was opened (the view stands still while it is open).
             var interactor = FindAnyObjectByType<Interactor>();
             if (interactor != null)
@@ -132,6 +142,34 @@ namespace ColdShutdown.Runtime
                 DrawMap();
             }
             GUI.DragWindow(new Rect(0f, 0f, 10000f, 20f));
+        }
+
+        // The run of the core loop: its state, the solution, a seed, and shortcuts for testing.
+        private void DrawRun()
+        {
+            if (runDirector == null) runDirector = FindAnyObjectByType<RunDirector>();
+            if (runDirector == null || runDirector.State == null) return;
+
+            var run = runDirector.State;
+            GUILayout.Label($"Run: {run.Phase}   seed {run.Seed}   copy {run.Exfiltration * 100f:0.0} %   {run.ElapsedSeconds:0} s   clues {run.Clues.Count}   wrong {run.WrongDisconnects}");
+
+            showSolution = GUILayout.Toggle(showSolution, "Show the solution");
+            if (showSolution) GUILayout.Label(runDirector.SolutionText());
+
+            GUILayout.BeginHorizontal();
+            seedText = GUILayout.TextField(seedText, 10, GUILayout.Width(120f));
+            if (GUILayout.Button("New run with this seed (empty = random)"))
+            {
+                int? seed = int.TryParse(seedText, out int parsed) ? parsed : (int?)null;
+                status = runDirector.RequestNewRun(seed) ? "New run." : "Build failed, see the Console.";
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("+10 % exfiltration")) runDirector.DebugAddExfiltration(0.1f);
+            runDirector.ClockFrozen = GUILayout.Toggle(runDirector.ClockFrozen, "Freeze the clock");
+            if (GUILayout.Button("Solve the open placeholder")) status = runDirector.DebugSolvePlaceholder() ? "Solved." : "No placeholder is open.";
+            GUILayout.EndHorizontal();
         }
 
         private static string HierarchyPath(Transform target)

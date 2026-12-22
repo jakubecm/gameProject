@@ -59,11 +59,33 @@ namespace ColdShutdown.Runtime
             {
                 var rack = create(slot);
                 if (rack == null) continue;
-                rack.Configure(openable.Contains(slot), Hash(slot.transform.position, seed ^ 0x5bd1e995));
+                rack.Configure(openable.Contains(slot), FillingSeed(slot.transform.position, seed));
                 racks.Add(rack);
             }
             return racks;
         }
+
+        /// <summary>
+        /// Lets a run's case decide which hall racks open: a rack of the hall is openable when <see cref="RunCase.IsOpenable"/> says so. Racks
+        /// outside the hall (the security office) keep what <see cref="Assign"/> gave them, and every rack keeps its filling. Returns the racks
+        /// of the hall by their id.
+        /// </summary>
+        public static Dictionary<RackId, Rack> ApplyCase(IEnumerable<Rack> racks, RunCase runCase, HallPlan plan, Transform levelSpace, int seed)
+        {
+            var byId = new Dictionary<RackId, Rack>();
+            foreach (var rack in racks)
+            {
+                if (rack == null) continue;
+                if (!HallRackMap.TryGetRackId(plan, levelSpace, rack.transform.position, out var id)) continue;
+
+                rack.Configure(runCase.IsOpenable(id), FillingSeed(rack.transform.position, seed));
+                byId[id] = rack;
+            }
+            return byId;
+        }
+
+        /// <summary>The seed of a rack's random filling: depends only on the level's seed and where the rack stands.</summary>
+        public static int FillingSeed(Vector3 position, int seed) => Hash(position, seed ^ 0x5bd1e995);
 
         /// <summary>Largest distance between the middles of two neighbouring racks of one run (a rack is 0.6 m wide).</summary>
         private const float RunGap = 0.9f;

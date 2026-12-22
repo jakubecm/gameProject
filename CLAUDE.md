@@ -2,10 +2,17 @@
 
 ## The game
 
-School project of two developers. First-person game set in an underground datacenter. The player deduces from
-physical clues (hall node, rack row, temperature, power load, exclusions) which rack has "mutated" and physically
-disconnects it before the infection reaches the gateway. **The focus is on the minigames** played on in-world
-terminals; they give the clues. The rogue AI talks to the player only via short text messages on terminals.
+School project of two developers. First-person game set in an underground datacenter. A rogue AI is copying its own
+model out through the building's uplinks; the copy progress (0-100 %) is the run timer. The player explores the
+building, measures things and solves minigames on in-world terminals, combines the clues to deduce the one rack that
+runs the AI (node, aisle, rack), then confirms it in the hall and physically disconnects it before the copy finishes.
+Only one rack can be switched off, because the facility's failover would move everything to a backup site (and the AI
+with it) if the hall lost power or the building lost its uplinks. A wrong disconnect tells the AI the player is close:
+progress jumps and the copy speeds up. Every room pairs a screen that lies with something physical that tells the truth;
+one clue alone is ambiguous, two together point to one place. The case (rogue rack, relay node, decoys) is random per run
+from a seed; the map never changes. **The focus is on the minigames** played on in-world terminals; they give the clues.
+The rogue AI talks to the player only via short text messages on terminals.
+**Full design, terms, case rules and the step-by-step build plan: `docs/core-loop.md` (the source of truth for the loop).**
 
 - **There is exactly one map**, hand-designed by Developer B: a text grid of rooms (`Data/WorldMap.asset`), every room
   one 12 x 12 m cell, the hall one room over a rectangle of cells. Models are the building blocks of rooms; each room
@@ -22,7 +29,7 @@ terminals; they give the clues. The rogue AI talks to the player only via short 
 ```
 Assets/_Project/
   Code/Core/     pure C#, no UnityEngine (asmdef ColdShutdown.Core): grid and map data, room/hall contracts and rules
-  Code/Runtime/  MonoBehaviours (asmdef ColdShutdown.Runtime); Player/ = first-person player
+  Code/Runtime/  MonoBehaviours (asmdef ColdShutdown.Runtime); Player/ = first-person player; Run/ = the core loop in the scene
   Code/Editor/   editor tools, menu Tools/Cold Shutdown/... (asmdef ColdShutdown.Editor)
     World/         everything the world is built from: WorldTool (the one tool), MainSceneTool, WorldBatch
       Props/<Category>/<Model>.cs   one file per model; Props.cs = Prop enum + registry; Shared/ = cross-category helpers
@@ -33,13 +40,15 @@ Assets/_Project/
   Art/           Materials (M_<SurfaceMaterial>), Textures (T_*), Meshes/Details + Meshes/Racks (generated, commit them), Models
   Audio/         SFX, Music, Mixers (empty so far)
   Data/          WorldMap.asset (the map), RoomDefinition_<Type>.asset, HallKit.asset, RackContents.asset, DesktopTheme_Office.asset;
-                 texts as JSON: Lore/ (knowledge base), Web/ (the in-game web), Minigames/ (password words)
+                 texts as JSON: Lore/ (knowledge base), Web/ (the in-game web), Minigames/ (password words), Run/ (the run: briefing, readouts, stations, end screen)
   Prefabs/       Rooms/ (shell, wall plug, Room_<Type>[_Layout<n>], Room_Hall = baked hall, Hall/ kit pieces), Props/<Prop>, Player/, Terminals/
   Scenes/        Main.unity, Sandbox_A.unity (player test), Sandbox_B.unity (rooms preview), Sandbox_C.unity (terminals)
   Tests/EditMode/        Core tests: map text, room rules, hall plan, contracts (asmdef ColdShutdown.Tests.EditMode)
   Tests/EditMode/Rooms/  prefab/hall/door/rack/level tests (asmdef ColdShutdown.Tests.EditMode.Rooms, references Runtime)
   Tests/EditMode/Player/ player tests (asmdef ColdShutdown.Tests.EditMode.Player)
   Tests/EditMode/Terminals/  desktop, programs, news site, terminal prefab (asmdef ColdShutdown.Tests.EditMode.Terminals)
+  Tests/EditMode/Run/    run texts file, rack ids and which racks open on the real map (asmdef ColdShutdown.Tests.EditMode.Run)
+  Tests/PlayMode/Run/    plays whole runs in Main: menu, briefing, clues, racks, end screen, play again (asmdef ColdShutdown.Tests.PlayMode.Run)
   Tests/PlayMode/Terminals/  plays Sandbox_C with a simulated mouse (asmdef ColdShutdown.Tests.PlayMode.Terminals)
   Tests/PlayMode/Performance/ measures what Sandbox_B costs to draw, only with COLDSHUTDOWN_PERF_OUT set (asmdef ColdShutdown.Tests.PlayMode.Performance)
 Assets/ThirdParty/<Source>/   downloaded assets, one folder per source, listed in CREDITS.md
@@ -63,20 +72,22 @@ All code and tests live under `Assets/` (Unity compiles nothing outside it).
 | Doors | Runtime: `AutoSlidingDoor` (photo cells, readers, `IsLocked`), `AisleDoor` (derived, single leaf) |
 | CCTV | Runtime: `SecurityCamera`, `SecurityMonitor`, `SecurityMonitorWall` (tours all cameras, new shots on all monitors every 8 s, never the same shot twice (`SecurityCamera.ShotKey`); one render of every feed at start; then live (2 feeds per frame) only while the player is in the room, frozen when they leave; Play mode) |
 | Frame rate | Runtime: `FrameRateCap` (60 frames per second, vertical sync off; `TargetFrameRate` for the settings menu) |
+| Core loop (run) | Core/Run: `RunTuning` (every number of the loop), `HallNode` / `RackId` (`B2-N07`), `RunCase` (`Create(nodes, seed, tuning)`: rogue rack, relay node, decoys, readings; deterministic), `IClue` (`HallRowClue`, `PowerClue`), `CandidateSet`, `ExfiltrationClock`, `RunState` (Briefing → Playing → Won / Lost, events); see `docs/core-loop.md` |
+| Core loop (scene) | Runtime/Run: `RunDirector` (in `Main`; after `LevelBuilder.LevelBuilt` makes the `RunCase` from a seed, lets the case decide which hall racks open (`RackPlacement.ApplyCase`), gives every hall rack a `RackStation`, spawns the stations, shows the briefing, ticks the `RunState` while `GameFlow` is Playing; `RequestNewRun(seed)` = rebuild the level; `PushUi/PopUi` for panels that take the mouse; debug calls for F1), `HallRackMap` (rack position → `RackId`), `RunStation` (interactable that can be locked 30 s after a failed minigame), `RackStation` (E reads the rack, also from the door leaf as the interactor's companion, and the readout shows by itself when the door opens; door open: E = Connect → placeholder Breach → hold 3 s network → hold 5 s power = disconnect), `RoomStations` (`TraceStation`, `UplinkDisplay`, `ThrottleSwitch`, `FeederStation`, `PowerPanelDisplay`), `StationSpawner` + `StationPlacer` + `StationKit` (stations are made at run time in the built network room (`MeetMeRoom`) and power room: free floor found by scanning the room's colliders, and only where a 0.3 m wide person can walk from the door to a spot in front with a clear line of sight to the screen; primitives with a label), `PlaceholderMinigamePanel` (one panel for every minigame until the real ones exist: SOLVE / FAIL, `MinigameResult`), `RunOverlay` (messages and briefing), `NotesOverlay` (Tab, temporary), `RunTexts` (`Data/Run/run_texts.json`); UI: `EndScreen` (shown by `GameFlow` on `RunEnded`: PLAY AGAIN / MAIN MENU rebuild the level) |
 | Clue displays | Runtime: `AnalogGauge` (needle follows `Value` 0-1) |
-| Interaction | Runtime: `IInteractable`, `Interactable`, `Interactor` (on camera), `InteractionPrompt`, `InteractableColorToggle` (test) |
+| Interaction | Runtime: `IInteractable`, `Interactable`, `Interactor` (on camera; `Focused` = the first interactable the view ray finds going up from the hit collider, `Companion` = the next one with the other key, single press, so one look can offer F and E: a rack door (F) and its rack (E)), `InteractionPrompt` (a line per key), `InteractableColorToggle` (test) |
 | Game flow and menus | Runtime/UI: `GameFlow` (main menu → playing ⇄ paused; swaps the menu camera and the player; Escape = pause), `UiScreen` pages built from code (`MainMenuScreen` (every row placed and centred by the real ink of its glyphs: `UiKit.Ink`/`Stack`, measured in `UiScreen.Arrange`; gaps `TitleGap`/`ItemGap`), `PauseScreen`, `SettingsScreen` (volume and mute, not connected yet)), `MenuCameraRig` (constant-speed shots through the map: one hall move, one slider through an opening door into the power room (else the security office; only added when its run is free of walls), drone arcs, corridor dollies; motion carries over the cuts), `UiKit` (widgets, one look). `GameFlow` sits in `Main` (made by Create Main Scene / Create Preview Scene) |
 | Coffee machine | Runtime: `CoffeeMachine` (E brews, cup fills; E again drinks, the coffee runs over the rim as the cup tips; no sound yet), `CoffeeMachineUse` (the interactable, off while busy), `CoffeeLiquidMesh` (the surface is the exact cut of a world-level plane through the mug interior; volume by slices; `Capacity` = what a tilted mug holds before it runs over the rim; the last film draws back to the rim) |
 | Lighting | Runtime: `LightingDirector` (post volume, SMAA, set on every camera before its first frame; installs itself), `EmissionLevels` (Core: the two glow levels); Editor: `World/WorldLighting` (ambient, pipeline settings). ROOMS.md, Lighting |
-| Debug | Runtime: `DebugMenu` (F1: FPS, rebuild, map as text; Editor and development builds only) |
+| Debug | Runtime: `DebugMenu` (F1: FPS, rebuild, map as text; the run: state, show the solution, new run with a seed, +10 % exfiltration, freeze the clock, solve the open placeholder; Editor and development builds only) |
 | Player | Runtime/Player: see Player |
 | World (editor) | `World/`: see Project layout; `WorldTool` = Create Preview Scene, `MainSceneTool`, `WorldBatch` (batch entry) |
 | Other editor tools | `PlayerPrefabTool`, `SandboxSceneTool` (Sandbox_A) |
 
 Terminals (computers with a desktop, browser, knowledge base and the Password minigame) are built: see Terminals below.
 Performance numbers, what was done and how to measure again: PERFORMANCE.md.
-Not built yet (planned): run state, clues/deduction, the other three minigames, infection steps, AI messages, settings wiring, audio.
-Systems talk through C# events (e.g. `OnClueFound`, `OnInfectionStep`), not direct references.
+The run is playable in `Main` with placeholder minigames (step 1 of `docs/core-loop.md`). Not built yet (planned, see `docs/core-loop.md`): the real clue minigames (they replace `PlaceholderMinigamePanel` through the `MinigameResult` contract), AI messages, settings wiring, audio.
+Systems talk through C# events (e.g. `ClueFound`, `ExfiltrationChanged`), not direct references.
 
 ## Architecture rules
 
@@ -96,7 +107,8 @@ Systems talk through C# events (e.g. `OnClueFound`, `OnInfectionStep`), not dire
   meshes no code makes any more; bakes the hall of the map (`Room_Hall`); sets the lighting pipeline (`WorldLighting`: no shadows, ambient occlusion, quality level) and the room look of the scenes (ambient, no fog); rewires `Main`; builds `Sandbox_B` (left open).
   Run it after any change to the map or to world code. Batch: `-executeMethod ColdShutdown.Editor.WorldBatch.Build`.
   The room shell and wall plug are only created when missing (rooms are prefab variants of the shell).
-- **Create Main Scene** – `Main.unity`: player, `LevelBuilder` (builds the map at Play), debug menu.
+- **Create Main Scene** – `Main.unity`: player, `LevelBuilder` (builds the map at Play), debug menu, game flow, run director.
+- **Update Main Scene** – wires `Main` to the current assets (level builder, game flow, run director, texts file) without rebuilding the world; creates the Run Director if `Main` has none. The run director is never edited by hand in the scene.
 - **Create Terminal Prefab / Create Terminal Sandbox** – the terminal prefab (also rebuilt by Create Preview Scene) and `Sandbox_C`.
 - **Apply Performance Settings** – ambient occlusion from depth at half resolution and GPU occlusion culling in the PC render pipeline assets
   (see PERFORMANCE.md; the test `PerformanceTests` fails until it has been run).

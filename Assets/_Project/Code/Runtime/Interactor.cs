@@ -19,6 +19,8 @@ namespace ColdShutdown.Runtime
         private InputAction interactAction;
         private InputAction secondaryAction;
         private IInteractable focused;
+        private IInteractable companion;
+        private IInteractable foundCompanion;
         private readonly RaycastHit[] hits = new RaycastHit[32];
         private bool holding;
         private float holdTime;
@@ -33,6 +35,12 @@ namespace ColdShutdown.Runtime
         public event Action<IInteractable> Interacted;
 
         public IInteractable Focused => focused;
+
+        /// <summary>
+        /// A second thing that can be used on the same look, on the other key: when the view ray hits something whose parents hold more than
+        /// one interactable (a rack door on F, the rack itself on E), the next one with another key. Single presses only (no hold). Null if none.
+        /// </summary>
+        public IInteractable Companion => companion;
 
         /// <summary>The collider the view ray meets first (not the player's own), interactable or not; for the debug menu. Null when it meets nothing.</summary>
         public Collider LookedAt { get; private set; }
@@ -82,7 +90,14 @@ namespace ColdShutdown.Runtime
             if (viewCamera == null) return;
 
             SetFocus(FindTarget());
+            companion = focused != null && foundCompanion != null && foundCompanion.HoldDuration <= 0f ? foundCompanion : null;
             if (focused == null) return;
+
+            if (companion != null && ActionFor(companion).WasPressedThisFrame())
+            {
+                companion.Interact(this);
+                Interacted?.Invoke(companion);
+            }
 
             var action = ActionFor(focused);
             if (focused.HoldDuration <= 0f)
@@ -125,6 +140,7 @@ namespace ColdShutdown.Runtime
             // Everything blocks the ray, so a wall between the player and a terminal hides it. If the thin ray finds nothing to use, a fat one
             // (3 cm) is tried, so the edges and gaps between the parts of a small object (a coffee machine) do not let the crosshair slip off it.
             LookedAt = null;
+            foundCompanion = null;
             return FromHit(ray, 0f) ?? FromHit(ray, 0.03f);
         }
 
@@ -152,14 +168,26 @@ namespace ColdShutdown.Runtime
             }
 
             // A disabled component (a closed rack's door) is not interactable.
+            IInteractable first = null;
             foreach (var candidate in collider.GetComponentsInParent<IInteractable>())
             {
                 if (candidate is Behaviour behaviour && !behaviour.isActiveAndEnabled) continue;
                 // Too far for this one (it has a shorter reach than the ray).
-                if (candidate.MaxReach > 0f && hits[nearest].distance > candidate.MaxReach) return null;
-                return candidate;
+                bool tooFar = candidate.MaxReach > 0f && hits[nearest].distance > candidate.MaxReach;
+                if (tooFar && first == null) return null;
+                if (tooFar) continue;
+
+                if (first == null)
+                {
+                    first = candidate;
+                }
+                else if (candidate.Key != first.Key)
+                {
+                    foundCompanion = candidate;
+                    break;
+                }
             }
-            return null;
+            return first;
         }
 
         private void SetFocus(IInteractable target)
