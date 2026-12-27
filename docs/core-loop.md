@@ -176,25 +176,52 @@ that aisle, a click on a node's label cycles both. The log groups the facts: "Tr
 node until the cables of C1), "Return line B2-N: 51.0 °C", "B2-N07: 47.1 °C · fans stopped, load low"; every rack
 looked at is listed, the game filters nothing. The clue pop-ups still word the clues as sentences.
 
-**Built (task A2): Chat and Link.** Chat: the operator ("Dispatch") and system lines from `Data/Run/operator_chat.json`,
-each arriving once per run on its trigger (start, seconds played, copy progress, clue found, n-th wrong disconnect,
-throttle, port linked, port refused), optionally some seconds of play later; timestamps are the night's time. A corner
-line announces unread messages; raising the tablet then shows the Chat. Link: after the look inside an open rack, `E`
-plugs the tablet in: it comes up without pausing, the Breach placeholder (SOLVE / FAIL) runs on it, Tab or Esc pulls
-the cable (no result, no lock), SOLVE puts the tablet away and offers the cuts, FAIL locks the rack for 30 s. Spoofed
-messages, glitches and the reveal are task D2 (the data already knows the sender "spoof").
+**Built (task A2): Chat and Link.** Link: after the look inside an open rack, `E` plugs the tablet in: it comes up without
+pausing, the Breach placeholder (SOLVE / FAIL) runs on it, Tab or Esc pulls the cable (no result, no lock), SOLVE puts
+the tablet away and offers the cuts, FAIL locks the rack for 30 s. The Chat of A2 was replaced in A3 (below).
 
-The night begins at **00:35** (`RunTuning.NightStartMinutes`); the clocks on the screens run with the time played.
+The night begins at **00:35** (`RunTuning.NightStartMinutes`); the clocks on the screens run at twice the time played (one
+minute on the clock every 30 s, `RunTuning.SecondsPerNightMinute`). Only the clocks: the copy and every other timer count
+real seconds.
 
 ## Operator chat and the AI
 
-- Text only, no voice. The operator ("Dispatch", upstairs) writes short, plain messages, one or two lines, never corny.
-- Messages are data (JSON): each has a trigger (run event, exfiltration threshold, clue found, time), a sender (operator,
-  spoofed operator, system) and a text with placeholders.
+- Text only, no voice. The operator ("Dispatch", upstairs) is a person on a bad night shift: dry, tired, a bit funny,
+  never corny. One or two lines a message, with a few exceptions.
+- **Dispatch only knows what the player sends.** His screens are fed by the AI too, so he sees everything green and asks
+  for real readings. No line of his states a live fact the player did not send (D2: the spoof gives itself away by
+  knowing more).
+- Data: a conversation graph in `Data/Run/operator_chat.json` (conversations of nodes with alternative wordings, a sender,
+  conditions and effects; a player turn has exactly three replies, light / matter-of-fact / worried). Logic in pure C#
+  (`DispatchChat`). `ChatScriptTests` fails on anything broken in the file.
 - Arc of a run: early the operator helps (follow-ups to the briefing, procedures). Around 40 % the connection becomes
   unstable (glitches). Then the AI **impersonates the operator**: messages that send the player to a wrong node or rack,
   or claim the copy has stopped. Every spoofed message can be disproved by a physical check. Late, the real operator
   writes: "I didn't send that." The rule "screens lie, physics doesn't" now covers people too.
+
+**Wordings belong together.** A conversation picks one "take" when it starts and uses it for every line and reply: the
+first wording of each line is one exchange, the second another. So an answer is written for the reply in the same
+position, and every line has either one wording or as many as the others (`Takes`, checked by the tests).
+
+**Built (task A3): the conversation**, shown on the tablet as **Messenger** (a contact bar, bubbles with the time, the
+three replies where one would type). Three kinds:
+- **Script** lines on a trigger (start, seconds played, copy progress, port linked / refused). At 25 / 50 / 75 % he asks for
+  the copy number and the reply carries it.
+- **Work**: a line of the Case log that is out of the ordinary has a **Send** button (`ChatFact.IsNotable`: the traced row,
+  a high feeder, a hot return line, a rack that is warm or not working normally, a wrong disconnect, "pulled", recorded in
+  the log). Normal readings stay in the log. Each fact is sent once; a rack seen more closely is a new fact. He never
+  deduces for the player, and **he does not repeat the report back** ("50 degrees? That's a lot!"): he reacts to what it
+  means, as a colleague would. What he has nothing particular to say about gets a short acknowledgement.
+- **Rapport**: 8 topics with 2 variants each, one of each per run in an order chosen by the run seed, topics not seen in
+  earlier runs first (seen = the player had the chat in front; saved in `chat_seen.json`; when all were seen it starts over).
+  Exchanges have at most 3 player turns; replies move a rapport value (-5 to 5) and set flags that later conditions read.
+
+Pace (in the file's `timing`): small talk only in a quiet moment (not in a Link session, not within 15 s of a clue,
+60-90 s after the last conversation, not in the first 30 s). Unread messages do not hold him back. Unanswered for 40 s he
+drops it with a short line. A
+fact sent closes open small talk without a penalty. **Two clocks:** delays, cooldown and the reply timeout count played
+time, which stands still while the tablet is up (the player can think); typing takes real time, so he still answers then.
+Typing delay per sender; the spoof has none. The technician's name is `technician` in the file ("the night tech" for now).
 
 ## Room changes
 

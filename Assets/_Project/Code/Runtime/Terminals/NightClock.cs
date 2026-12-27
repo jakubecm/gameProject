@@ -5,8 +5,9 @@ using UnityEngine;
 namespace ColdShutdown.Runtime
 {
     /// <summary>
-    /// The time of the night shown on the screens (computers, tablet, chat): <see cref="RunTuning.NightStartMinutes"/> plus the time played,
-    /// so it stands still when the run does. Outside a run it counts from the start of the program.
+    /// The time of the night shown on the screens (computers, tablet, chat): <see cref="RunTuning.NightStartMinutes"/> plus the time played
+    /// (a minute on the clock every <see cref="RunTuning.SecondsPerNightMinute"/> seconds), so it stands still when the run does. Outside
+    /// a run it counts from the start of the program.
     /// </summary>
     public static class NightClock
     {
@@ -23,7 +24,7 @@ namespace ColdShutdown.Runtime
         }
 
         /// <summary>The time of the night after <paramref name="elapsedSeconds"/> of play.</summary>
-        public static string At(float elapsedSeconds) => Format(RunTuning.NightStartMinutes + elapsedSeconds / 60f);
+        public static string At(float elapsedSeconds) => Format(RunTuning.NightStartMinutes + elapsedSeconds / RunTuning.SecondsPerNightMinute);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() => Source = null;

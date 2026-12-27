@@ -21,8 +21,16 @@ namespace ColdShutdown.Tests.PlayMode.Run
         private RunDirector director;
         private GameFlow flow;
 
+        // The seen chat topics go to a file of their own, not into the player's save.
+        [SetUp]
+        public void SetUp() => FileTopicMemory.PathOverride = System.IO.Path.Combine(Application.temporaryCachePath, "test_chat_seen.json");
+
         [TearDown]
-        public void TearDown() => Time.timeScale = 1f;
+        public void TearDown()
+        {
+            FileTopicMemory.PathOverride = null;
+            Time.timeScale = 1f;
+        }
 
         private IEnumerator StartRun()
         {

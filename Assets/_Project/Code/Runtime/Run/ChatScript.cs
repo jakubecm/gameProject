@@ -6,46 +6,93 @@ using UnityEngine;
 namespace ColdShutdown.Runtime
 {
     /// <summary>
-    /// The operator script read from <c>Data/Run/operator_chat.json</c>: the senders' names and the messages with their triggers, turned
-    /// into the <see cref="ChatRule"/>s the <see cref="OperatorChat"/> runs. A broken entry is logged and left out.
+    /// The conversations read from <c>Data/Run/operator_chat.json</c>: senders (names and typing), the pace, the short lines and the
+    /// conversation graph, turned into the <see cref="ChatGraph"/> the <see cref="DispatchChat"/> runs. Everything wrong with the file is
+    /// collected in <see cref="Errors"/>; a broken conversation is left out.
     /// </summary>
     public sealed class ChatScript
     {
         [Serializable]
         private sealed class File
         {
-            public string operatorName;
-            public string systemName;
-            public Message[] messages;
+            public Sender[] senders;
+            public Timing timing;
+            public string technician;
+            public string[] drop;
+            public string[] ack;
+            public Talk[] conversations;
         }
 
         [Serializable]
-        private sealed class Message
+        private sealed class Sender
+        {
+            public string id;
+            public string name;
+            public float delay;
+            public float perCharacter;
+            public float maxDelay;
+        }
+
+        [Serializable]
+        private sealed class Timing
+        {
+            public float cooldownMin;
+            public float cooldownMax;
+            public float replyTimeout;
+            public float quietAfterClue;
+            public float firstRapportAfter;
+            public int topicsPerRun;
+        }
+
+        [Serializable]
+        private sealed class Talk
+        {
+            public string id;
+            public string kind;
+            public string topic;
+            public string trigger;
+            public float at;
+            public string fact;
+            public float delay;
+            public string[] when;
+            public string[] start;
+            public Line[] nodes;
+        }
+
+        [Serializable]
+        private sealed class Line
         {
             public string id;
             public string from;
-            public string trigger;
-            public float at;
-            public string key;
-            public float after;
-            public string text;
+            public string[] say;
+            public string[] when;
+            public Answer[] replies;
+            public string[] next;
+            public string[] set;
         }
 
-        private readonly List<ChatRule> rules = new List<ChatRule>();
+        [Serializable]
+        private sealed class Answer
+        {
+            public string tone;
+            public string[] say;
+            public string[] next;
+            public int rapport;
+            public string[] set;
+        }
 
-        public string OperatorName { get; private set; } = string.Empty;
+        private readonly Dictionary<ChatSender, string> names = new Dictionary<ChatSender, string>();
+        private readonly List<string> errors = new List<string>();
 
-        public string SystemName { get; private set; } = string.Empty;
+        public ChatGraph Graph { get; } = new ChatGraph();
 
-        public IReadOnlyList<ChatRule> Rules => rules;
-
-        /// <summary>How many entries of the file could not be used.</summary>
-        public int Rejected { get; private set; }
+        /// <summary>What is wrong with the file, in words; empty when all of it is used.</summary>
+        public IReadOnlyList<string> Errors => errors;
 
         /// <summary>The name shown for a sender; a spoofed message carries the operator's.</summary>
-        public string NameOf(ChatSender sender) => sender == ChatSender.System ? SystemName : OperatorName;
+        public string NameOf(ChatSender sender) => names.TryGetValue(sender, out string name) ? name : string.Empty;
 
-        /// <summary>Reads the script; an empty one (and a logged error) if the file is missing or not valid.</summary>
+        /// <summary>Reads the file; an empty graph (and a logged error) if it is missing or not valid.</summary>
         public static ChatScript Parse(string json)
         {
             var script = new ChatScript();
@@ -58,60 +105,115 @@ namespace ColdShutdown.Runtime
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogError("ChatScript: the operator script is not valid JSON: " + exception.Message);
+                    Debug.LogError("ChatScript: the conversation file is not valid JSON: " + exception.Message);
+                    script.errors.Add("not valid JSON");
                     return script;
                 }
             }
-            if (file == null || file.messages == null)
+            if (file == null || file.conversations == null)
             {
-                Debug.LogError("ChatScript: the operator script is empty or missing.");
+                Debug.LogError("ChatScript: the conversation file is empty or missing.");
+                script.errors.Add("empty or missing");
                 return script;
             }
 
-            script.OperatorName = file.operatorName;
-            script.SystemName = file.systemName;
-            var ids = new HashSet<string>();
-            foreach (var message in file.messages)
-            {
-                if (!TrySender(message.from, out var sender) || !TryTrigger(message.trigger, out var trigger)
-                    || string.IsNullOrEmpty(message.id) || string.IsNullOrEmpty(message.text) || !ids.Add(message.id))
-                {
-                    Debug.LogError($"ChatScript: the message '{message.id}' is not usable (id, sender, trigger or text).");
-                    script.Rejected++;
-                    continue;
-                }
-                script.rules.Add(new ChatRule(message.id, sender, trigger, message.text, message.at, message.key, message.after));
-            }
+            script.Read(file);
+            script.errors.AddRange(script.Graph.Validate());
+            foreach (string error in script.errors) Debug.LogError("ChatScript: " + error);
             return script;
         }
 
-        private static bool TrySender(string name, out ChatSender sender)
+        private void Read(File file)
         {
-            sender = ChatSender.Operator;
-            switch (name)
+            foreach (var sender in file.senders ?? Array.Empty<Sender>())
             {
-                case "operator": return true;
-                case "system": sender = ChatSender.System; return true;
-                case "spoof": sender = ChatSender.Spoof; return true;
-                default: return false;
+                if (!Enum.TryParse(sender.id, true, out ChatSender id))
+                {
+                    errors.Add($"unknown sender '{sender.id}'");
+                    continue;
+                }
+                names[id] = sender.name;
+                Graph.Typing[id] = new ChatTyping { Delay = sender.delay, PerCharacter = sender.perCharacter, MaxDelay = sender.maxDelay };
             }
+
+            var timing = file.timing;
+            if (timing != null && timing.topicsPerRun > 0)
+            {
+                Graph.Timing = new ChatTiming
+                {
+                    CooldownMin = timing.cooldownMin, CooldownMax = timing.cooldownMax, ReplyTimeout = timing.replyTimeout,
+                    QuietAfterClue = timing.quietAfterClue, FirstRapportAfter = timing.firstRapportAfter, TopicsPerRun = timing.topicsPerRun,
+                };
+            }
+            else
+            {
+                errors.Add("no timing");
+            }
+
+            Graph.Technician = file.technician ?? string.Empty;
+            Graph.DropLines = file.drop ?? Array.Empty<string>();
+            Graph.AckLines = file.ack ?? Array.Empty<string>();
+
+            var conversations = new List<Conversation>();
+            foreach (var talk in file.conversations)
+            {
+                int before = errors.Count;
+                var conversation = Convert(talk);
+                if (errors.Count == before) conversations.Add(conversation);
+            }
+            Graph.Conversations = conversations.ToArray();
         }
 
-        private static bool TryTrigger(string name, out ChatTrigger trigger)
+        private Conversation Convert(Talk talk)
         {
-            trigger = ChatTrigger.Start;
-            switch (name)
+            var conversation = new Conversation
             {
-                case "start": return true;
-                case "time": trigger = ChatTrigger.Time; return true;
-                case "exfiltration": trigger = ChatTrigger.Exfiltration; return true;
-                case "clue": trigger = ChatTrigger.Clue; return true;
-                case "wrong_disconnect": trigger = ChatTrigger.WrongDisconnect; return true;
-                case "throttle": trigger = ChatTrigger.Throttle; return true;
-                case "link_opened": trigger = ChatTrigger.LinkOpened; return true;
-                case "link_failed": trigger = ChatTrigger.LinkFailed; return true;
-                default: return false;
+                Id = talk.id, Topic = talk.topic, At = talk.at, Fact = string.IsNullOrEmpty(talk.fact) ? null : talk.fact, Delay = talk.delay,
+                When = Conditions(talk.id, talk.when), Start = talk.start ?? Array.Empty<string>(),
+            };
+            if (!Enum.TryParse(talk.kind, true, out conversation.Kind)) errors.Add($"{talk.id}: unknown kind '{talk.kind}'");
+            if (!string.IsNullOrEmpty(talk.trigger) && !Enum.TryParse(talk.trigger.Replace("_", string.Empty), true, out conversation.Trigger))
+            {
+                errors.Add($"{talk.id}: unknown trigger '{talk.trigger}'");
             }
+
+            var nodes = new List<ChatNode>();
+            foreach (var line in talk.nodes ?? Array.Empty<Line>())
+            {
+                var node = new ChatNode
+                {
+                    Id = line.id, Texts = line.say ?? Array.Empty<string>(), When = Conditions(talk.id, line.when),
+                    Next = line.next ?? Array.Empty<string>(), Flags = line.set ?? Array.Empty<string>(),
+                };
+                if (!string.IsNullOrEmpty(line.from) && !Enum.TryParse(line.from, true, out node.Sender)) errors.Add($"{talk.id}: unknown sender '{line.from}'");
+
+                var replies = new List<ChatReply>();
+                foreach (var answer in line.replies ?? Array.Empty<Answer>())
+                {
+                    var reply = new ChatReply
+                    {
+                        Texts = answer.say ?? Array.Empty<string>(), Next = answer.next ?? Array.Empty<string>(), Rapport = answer.rapport,
+                        Flags = answer.set ?? Array.Empty<string>(),
+                    };
+                    if (!Enum.TryParse(answer.tone, true, out reply.Tone)) errors.Add($"{talk.id}: unknown tone '{answer.tone}'");
+                    replies.Add(reply);
+                }
+                node.Replies = replies.ToArray();
+                nodes.Add(node);
+            }
+            conversation.Nodes = nodes.ToArray();
+            return conversation;
+        }
+
+        private ChatCondition[] Conditions(string id, string[] texts)
+        {
+            var conditions = new List<ChatCondition>();
+            foreach (string text in texts ?? Array.Empty<string>())
+            {
+                if (ChatCondition.TryParse(text, out var condition)) conditions.Add(condition);
+                else errors.Add($"{id}: unknown condition '{text}'");
+            }
+            return conditions.ToArray();
         }
     }
 }

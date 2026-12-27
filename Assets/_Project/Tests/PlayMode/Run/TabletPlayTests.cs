@@ -30,6 +30,9 @@ namespace ColdShutdown.Tests.PlayMode.Run
         [SetUp]
         public void SetUp()
         {
+            // The seen chat topics go to a file of their own, not into the player's save.
+            FileTopicMemory.PathOverride = System.IO.Path.Combine(Application.temporaryCachePath, "test_chat_seen.json");
+
             backgroundBehavior = InputSystem.settings.backgroundBehavior;
             editorBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
@@ -39,6 +42,8 @@ namespace ColdShutdown.Tests.PlayMode.Run
         [TearDown]
         public void TearDown()
         {
+            FileTopicMemory.PathOverride = null;
+
             if (keyboard != null) InputSystem.RemoveDevice(keyboard);
             if (mouse != null) InputSystem.RemoveDevice(mouse);
             InputSystem.settings.backgroundBehavior = backgroundBehavior;
@@ -280,14 +285,12 @@ namespace ColdShutdown.Tests.PlayMode.Run
         }
 
         [UnityTest]
-        public IEnumerator OperatorMessages_Arrive_AreAnnounced_AndAreReadOnTheTablet()
+        public IEnumerator DispatchMessages_Arrive_AreAnnounced_AndAreReadOnTheTablet()
         {
             yield return StartRun();
-            director.State.Tick(60f);
-            director.Chat.Update();
+            director.State.Tick(9f);
+            yield return Until(() => director.Chat.Unread > 0, "the first message to be typed");
             yield return null;
-            yield return null;
-            Assert.Greater(director.Chat.Unread, 0);
             StringAssert.Contains("Tab", director.Overlay.Notice);
 
             yield return RaiseTablet();
@@ -295,8 +298,42 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsTrue(director.Tablet.Tablet.Desktop.IsOpen(director.Tablet.Tablet.Chat), "unread messages bring the chat to the front");
             Assert.AreEqual(0, director.Chat.Unread);
             Assert.IsEmpty(director.Overlay.Notice);
-            StringAssert.Contains("Dispatch", ChatApp.BuildText(director, director.Chat));
-            StringAssert.Contains("00:3", ChatApp.BuildText(director, director.Chat));
+            var content = director.Tablet.Tablet.Desktop.WindowOf(director.Tablet.Tablet.Chat).Content;
+            Assert.AreEqual("Dispatch", content.Find("Header/Name").GetComponent<Text>().text);
+            var bubble = content.Find("Scroll/Viewport/Messages/Message_0");
+            Assert.IsNotNull(bubble, "each message has a bubble");
+            Assert.AreEqual(director.Chat.Messages[0].Text, bubble.Find("Text").GetComponent<Text>().text);
+            Assert.AreEqual("00:35", bubble.Find("Time").GetComponent<Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator AFactSentFromTheCaseLog_IsAnswered_AndAReplyIsPicked_WhileTheGameIsPaused()
+        {
+            yield return StartRun();
+            var runCase = director.Case;
+            director.ReadFeeder(runCase.RogueNode);
+
+            yield return RaiseTablet();
+            var desktop = director.Tablet.Tablet.Desktop;
+            yield return Click(CaseContent().Find($"Scroll/Viewport/Lines/Fact_feeder:{runCase.RogueNode.Code}/Send"));
+            Assert.IsTrue(director.Chat.WasSent("feeder:" + runCase.RogueNode.Code));
+            Assert.IsTrue(desktop.IsOpen(director.Tablet.Tablet.Chat), "sending opens the chat");
+            StringAssert.Contains($"Feeder {runCase.RogueNode.Code} reads", director.Chat.Messages.Last().Text);
+
+            // He types although the game stands still, then asks back with three replies.
+            float time = director.State.ElapsedSeconds;
+            yield return Until(() => director.Chat.Replies.Count == 3, "the answer and its replies");
+            Assert.AreEqual(time, director.State.ElapsedSeconds, "the game is paused");
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            var content = desktop.WindowOf(director.Tablet.Tablet.Chat).Content;
+            string reply = director.Chat.Replies[1];
+            int before = director.Chat.Messages.Count;
+            yield return Click(content.Find("Reply_1"));
+            Assert.Greater(director.Chat.Messages.Count, before);
+            Assert.AreEqual(reply, director.Chat.Messages[before].Text);
+            Assert.AreEqual(ChatSender.Player, director.Chat.Messages[before].Sender);
+            yield return Until(() => director.Chat.Messages.Count > before + 1, "his answer");
         }
 
         [UnityTest]

@@ -9,6 +9,7 @@ namespace ColdShutdown.Core
         private readonly List<(AisleId Aisle, float Celsius)> returnLines = new List<(AisleId, float)>();
         private readonly List<(HallNode Node, float Amps)> feeders = new List<(HallNode, float)>();
         private readonly List<RackObservation> racks = new List<RackObservation>();
+        private readonly List<RackId> pulled = new List<RackId>();
 
         /// <summary>The hall row the trace in the network room found; null until it was solved.</summary>
         public int? TraceRow { get; private set; }
@@ -29,6 +30,16 @@ namespace ColdShutdown.Core
 
         /// <summary>Every rack the player measured or inspected, in the order of the first observation.</summary>
         public IReadOnlyList<RackObservation> Racks => racks;
+
+        /// <summary>The racks that were disconnected and were not the one, in order.</summary>
+        public IReadOnlyList<RackId> Pulled => pulled;
+
+        public void RecordPulled(RackId rack)
+        {
+            if (pulled.Contains(rack)) return;
+            pulled.Add(rack);
+            Changed?.Invoke();
+        }
 
         /// <summary>Raised when something was added or changed.</summary>
         public event Action Changed;

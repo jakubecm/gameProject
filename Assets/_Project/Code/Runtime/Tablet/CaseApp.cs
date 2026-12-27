@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text;
 using ColdShutdown.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,7 +10,8 @@ namespace ColdShutdown.Runtime
     /// <summary>
     /// The tablet's Case program. Left: a map of the hall, north up, every node with its N and S aisle, which the player marks by hand
     /// (a click on an aisle cycles it, a click on the node's label cycles both). Right: the facts as they were recorded, raw, from the
-    /// run's <see cref="RunLog"/>. It never marks or removes anything by itself.
+    /// run's <see cref="RunLog"/>; those out of the ordinary (<see cref="ChatFact.IsNotable"/>) have a Send button that writes them to
+    /// Dispatch. It never marks or removes anything by itself.
     /// </summary>
     public class CaseApp : ITerminalApp, ILiveApp
     {
@@ -25,7 +24,10 @@ namespace ColdShutdown.Runtime
         private readonly RunDirector director;
         private readonly Dictionary<AisleId, Button> aisleButtons = new Dictionary<AisleId, Button>();
         private DesktopTheme theme;
-        private Text logText;
+        private RectTransform logContent;
+        private string logShown;
+
+        private const float LogWidth = 560f;
 
         public CaseApp(RunDirector director)
         {
@@ -64,16 +66,14 @@ namespace ColdShutdown.Runtime
             UiFactory.Fill(viewport.rectTransform);
             viewport.gameObject.AddComponent<RectMask2D>();
 
-            logText = UiFactory.Text("Text", viewport.transform, string.Empty, look.bodySize, look.bodyText, TextAnchor.UpperLeft);
-            logText.supportRichText = true;
-            logText.lineSpacing = 1.15f;
-            var rect = logText.rectTransform;
+            logContent = UiFactory.Rect("Lines", viewport.transform);
+            var rect = logContent;
             rect.anchorMin = new Vector2(0f, 1f);
             rect.anchorMax = new Vector2(1f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
-            rect.offsetMin = new Vector2(10f, 0f);
-            rect.offsetMax = new Vector2(-10f, 0f);
-            logText.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            logShown = null;
 
             scroll.viewport = viewport.rectTransform;
             scroll.content = rect;
@@ -165,58 +165,77 @@ namespace ColdShutdown.Runtime
                 caption.color = mark == AisleMark.RuledOut ? Color.white : theme.bodyText;
             }
 
-            if (logText != null)
+            if (logContent != null) DrawLog(state.Log);
+        }
+
+        // One row per recorded fact, rebuilt only when a line or what was sent of it changed.
+        private void DrawLog(RunLog log)
+        {
+            var texts = director.Texts;
+            var entries = CaseFacts.From(texts, log);
+            var chat = director.Chat;
+            string signature = string.Join("\n", entries.Select(entry => entry.Line + (chat != null && chat.WasSent(entry.Fact.Key) ? "*" : string.Empty)));
+            if (signature == logShown) return;
+            logShown = signature;
+
+            for (int i = logContent.childCount - 1; i >= 0; i--) UiFactory.Dispose(logContent.GetChild(i).gameObject);
+
+            float y = 4f;
+            if (entries.Count == 0)
             {
-                string log = BuildLog(director.Texts, state.Log);
-                if (logText.text != log) logText.text = log;
+                var empty = UiFactory.Text("Empty", logContent, texts.logEmpty, theme.bodySize, theme.mutedText, TextAnchor.UpperLeft);
+                UiFactory.Place(empty.rectTransform, UiFactory.TopLeft, new Vector2(10f, -y), new Vector2(LogWidth - 20f, 30f));
+                y += 34f;
             }
+
+            int group = -1;
+            foreach (var entry in entries)
+            {
+                if (group >= 0 && entry.Group != group) y += 14f;
+                group = entry.Group;
+
+                var row = UiFactory.Rect("Fact_" + entry.Fact.Key, logContent);
+                var label = UiFactory.Text("Line", row, entry.Line, theme.bodySize, theme.bodyText, TextAnchor.MiddleLeft);
+                label.rectTransform.sizeDelta = new Vector2(LogWidth - 100f, 30f);
+                float height = Mathf.Max(32f, label.preferredHeight + 8f);
+                UiFactory.Place(row, UiFactory.TopLeft, new Vector2(0f, -y), new Vector2(LogWidth, height));
+                UiFactory.Place(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(LogWidth - 100f, height));
+
+                if (chat != null && chat.WasSent(entry.Fact.Key))
+                {
+                    var sent = UiFactory.Text("Sent", row, texts.chatSent, theme.smallSize, theme.mutedText, TextAnchor.MiddleCenter);
+                    UiFactory.Place(sent.rectTransform, new Vector2(1f, 0.5f), new Vector2(-6f, 0f), new Vector2(72f, 28f));
+                }
+                else if (director.Case != null && entry.Fact.IsNotable(director.Case.Tuning))
+                {
+                    var send = UiFactory.Button("Send", row, texts.chatSend, theme, theme.smallSize);
+                    UiFactory.Place((RectTransform)send.transform, new Vector2(1f, 0.5f), new Vector2(-6f, 0f), new Vector2(72f, 28f));
+                    var picked = entry;
+                    send.onClick.AddListener(() =>
+                    {
+                        director.SendFact(picked);
+                        Refresh();
+                    });
+                }
+                y += height;
+            }
+            logContent.sizeDelta = new Vector2(0f, y + 6f);
         }
 
         /// <summary>The recorded facts as lines, grouped by where they come from.</summary>
         public static string BuildLog(RunTexts texts, RunLog log)
         {
-            var groups = new List<string>();
-
-            if (log.TraceRow.HasValue) groups.Add(RunTexts.Fill(texts.logTrace, "row", log.TraceRow.Value.ToString()));
-
-            if (log.Feeders.Count > 0)
-            {
-                groups.Add(string.Join("\n", log.Feeders.Select(feeder => RunTexts.Fill(texts.logFeeder, "node", feeder.Node.Code, "amps", Format(feeder.Amps)))));
-            }
-
-            if (log.HasReadReturnLines)
-            {
-                groups.Add(string.Join("\n", log.ReturnLines.Select(line => RunTexts.Fill(texts.logReturnLine, "aisle", line.Aisle.Code, "temperature", Format(line.Celsius)))));
-            }
-
-            if (log.Racks.Count > 0)
-            {
-                var lines = new StringBuilder();
-                var racks = log.Racks.OrderBy(rack => rack.Id.Node.Row).ThenBy(rack => rack.Id.Node.ColumnLabel, StringComparer.Ordinal)
-                    .ThenBy(rack => (int)rack.Id.Aisle).ThenBy(rack => rack.Id.Number);
-                foreach (var rack in racks)
-                {
-                    var details = new List<string>();
-                    if (rack.Temperature.HasValue) details.Add(RunTexts.Fill(texts.logRackTemperature, "temperature", Format(rack.Temperature.Value)));
-                    if (rack.Fans.HasValue && rack.Load.HasValue)
-                    {
-                        details.Add(RunTexts.Fill(texts.logRackInspection, "fans", texts.FansText(rack.Fans.Value), "load", texts.LoadText(rack.Load.Value)));
-                    }
-                    if (lines.Length > 0) lines.Append('\n');
-                    lines.Append(RunTexts.Fill(texts.logRack, "rack", rack.Id.ToString(), "details", string.Join(" · ", details)));
-                }
-                groups.Add(lines.ToString());
-            }
-
-            return groups.Count == 0 ? texts.logEmpty : string.Join("\n\n", groups);
+            var entries = CaseFacts.From(texts, log);
+            return entries.Count == 0
+                ? texts.logEmpty
+                : string.Join("\n\n", entries.GroupBy(entry => entry.Group).Select(group => string.Join("\n", group.Select(entry => entry.Line))));
         }
-
-        private static string Format(float value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 
         public void Closed()
         {
             aisleButtons.Clear();
-            logText = null;
+            logContent = null;
+            logShown = null;
         }
 
         public void Suspended()

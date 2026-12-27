@@ -50,7 +50,7 @@ namespace ColdShutdown.Runtime
         }
 
         /// <summary>
-        /// The tablet comes up: the first time in a run the Case program is opened; with unread messages the Chat comes to the front.
+        /// The tablet comes up: the first time in a run the Case program is opened; with unread messages, or a question waiting, the Chat comes to the front.
         /// </summary>
         public void Show()
         {
@@ -60,7 +60,7 @@ namespace ColdShutdown.Runtime
                 opened = true;
                 desktop.Open(Case);
             }
-            if (owner != null && owner.Chat != null && owner.Chat.Unread > 0) desktop.Open(Chat);
+            if (owner != null && owner.Chat != null && (owner.Chat.Unread > 0 || owner.Chat.Replies.Count > 0)) desktop.Open(Chat);
             Refresh();
         }
 

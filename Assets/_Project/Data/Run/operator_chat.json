@@ -1,27 +1,175 @@
 {
-  "operatorName": "Dispatch",
-  "systemName": "System",
-  "messages": [
-    { "id": "start_hello", "from": "operator", "trigger": "start", "after": 8, "text": "Dispatch here. I am not able to tell you exactly which node is the rogue one, but I can give you tips where to look. I would start with the network room, the traffic going out of there might tell you something." },
-    { "id": "start_screens", "from": "operator", "trigger": "start", "after": 25, "text": "It seems the AI has overtaken our telemetry data. Trust only what you measure." },
-
-    { "id": "time_network", "from": "operator", "trigger": "time", "at": 150, "text": "Try checking the network room.  There is a brutal outgoing stream right now, if you trace where it comes from, you might find the source or at least narrow the search." },
-    { "id": "time_failover", "from": "operator", "trigger": "time", "at": 360, "text": "Remember, we need to find the one rogue rack and kill it. Cut the hall's power or the uplinks and failover takes it to the backup datacenter with everything else." },
-
-    { "id": "clue_row", "from": "operator", "trigger": "clue", "key": "row", "after": 4, "text": "Row {row}. Good! Seems you're getting closer. If you haven't been there, the power room should help narrow it." },
-    { "id": "clue_power", "from": "operator", "trigger": "clue", "key": "power", "after": 4, "text": "{first} and {second} are pulling hard. One of them may only be carrying traffic.. but which one?" },
-    { "id": "clue_aisle", "from": "operator", "trigger": "clue", "key": "aisle", "after": 4, "text": "Hmm.. two warm aisles. Hold them against what else you have, then go and look." },
-
-    { "id": "copy_25", "from": "operator", "trigger": "exfiltration", "at": 0.25, "text": "Outbound traffic says a quarter of the model is gone." },
-    { "id": "copy_50", "from": "operator", "trigger": "exfiltration", "at": 0.5, "text": "Half. If you have a rack in mind, now would be a good time to go kill it, bud." },
-    { "id": "copy_75", "from": "operator", "trigger": "exfiltration", "at": 0.75, "text": "Three quarters. We are running out of time, hurry it up!" },
-
-    { "id": "wrong_1", "from": "operator", "trigger": "wrong_disconnect", "at": 1, "after": 5, "text": "{rack} was clean.. it noticed we're coming after it. The upload just sped up. Be sure before the next one." },
-    { "id": "wrong_2", "from": "operator", "trigger": "wrong_disconnect", "at": 2, "after": 5, "text": "Another clean one. Fuck. You can't trip again or we're cooked." },
-
-    { "id": "throttle", "from": "operator", "trigger": "throttle", "after": 3, "text": "The uplink is choked for a bit. Use the time. Gather your thoughts." },
-
-    { "id": "link_opened", "from": "system", "trigger": "link_opened", "text": "Management port of {rack} linked. Session running." },
-    { "id": "link_failed", "from": "operator", "trigger": "link_failed", "after": 4, "text": "The port locked you out. It should open again in half a minute." }
+  "senders": [
+    {"id": "operator", "name": "Dispatch", "delay": 0.8, "perCharacter": 0.025, "maxDelay": 3.5},
+    {"id": "system", "name": "System", "delay": 0, "perCharacter": 0, "maxDelay": 0},
+    {"id": "spoof", "name": "Dispatch", "delay": 0, "perCharacter": 0, "maxDelay": 0}
+  ],
+  "timing": {"cooldownMin": 60, "cooldownMax": 90, "replyTimeout": 40, "quietAfterClue": 15, "firstRapportAfter": 30, "topicsPerRun": 8},
+  "technician": "the night tech",
+  "drop": ["Never mind.", "Right. Later, then.", "No time for small talk at the verge of the apocalypse, eh?", "Busy, I get it. Carry on."],
+  "ack": ["Copy. What else have you got?", "Noted.", "Got it, should I make a paper copy just to be sure? /s", "Okay. Keep them coming."],
+  "conversations": [
+    {"id": "start_hello", "kind": "script", "trigger": "start", "delay": 8, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["Dispatch here. I am not able to tell you exactly which node is the rogue one, but I can give you tips where to look. I would start with the network room, the traffic going out of there might tell you something."]}
+    ]},
+    {"id": "start_screens", "kind": "script", "trigger": "start", "delay": 25, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["It seems the AI has overtaken our telemetry data. I can only see the increased traffic in Wireshark. Everything else up here seems fine. Trust only what you measure, forward anything interesting to me."]}
+    ]},
+    {"id": "time_network", "kind": "script", "trigger": "time", "at": 75, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["Try checking the network room. If something is leaving this building, you can trace where it comes from and at least narrow the search."]}
+    ]},
+    {"id": "time_readings", "kind": "script", "trigger": "time", "at": 135, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["The screen here is acting like my wife, saying nothing's wrong. Whatever you read down there, send it up so I can update it at least."]}
+    ]},
+    {"id": "time_failover", "kind": "script", "trigger": "time", "at": 210, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["Remember, we need to find the one rogue rack and kill it. Cut the hall's power or the uplinks and failover takes it to the backup datacenter with everything else."]}
+    ]},
+    {"id": "link_opened", "kind": "script", "trigger": "link_opened", "start": ["line"], "nodes": [
+      {"id": "line", "say": ["Management port of {rack} linked. Session running."], "from": "system"}
+    ]},
+    {"id": "link_failed", "kind": "script", "trigger": "link_failed", "start": ["line"], "nodes": [
+      {"id": "line", "say": ["Port refused. It opens again in 30 seconds."], "from": "system"}
+    ]},
+    {"id": "copy_25", "kind": "script", "trigger": "exfiltration", "at": 0.25, "start": ["ask"], "nodes": [
+      {"id": "ask", "say": ["What's the copy currently at? My screen says zero, which is cute."], "replies": [{"tone": "light", "say": ["{percent}%. Living the dream."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["It's at {percent}%."], "next": ["p"]}, {"tone": "worried", "say": ["{percent}% already. I don't like how fast that is."], "next": ["w"]}]},
+      {"id": "l", "say": ["Just great. Keep moving."]},
+      {"id": "p", "say": ["Copy that. Keep at it."]},
+      {"id": "w", "say": ["Me neither. Let's not give it time to enjoy itself, please."]}
+    ]},
+    {"id": "copy_50", "kind": "script", "trigger": "exfiltration", "at": 0.5, "start": ["ask"], "nodes": [
+      {"id": "ask", "say": ["How is the upload going?"], "replies": [{"tone": "light", "say": ["{percent}%. Let's hope it acts like a Windows Update."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["{percent}% on my approximation screen."], "next": ["p"]}, {"tone": "worried", "say": ["{percent}%. We're really cutting this close, aren't we?"], "next": ["w"]}]},
+      {"id": "l", "say": ["Very funny. Better get a move on."]},
+      {"id": "p", "say": ["Right. If you have a rack in mind, now would be a good time to go kill it, bud."]},
+      {"id": "w", "say": ["Close, but we'll find it. Let's move on."]}
+    ]},
+    {"id": "copy_75", "kind": "script", "trigger": "exfiltration", "at": 0.75, "start": ["ask"], "nodes": [
+      {"id": "ask", "say": ["Upload status? Please lie to me if it's bad."], "replies": [{"tone": "light", "say": ["{percent}%, but it's a very relaxed {percent}%."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["{percent}%."], "next": ["p"]}, {"tone": "worried", "say": ["{percent}%. Running out of time."], "next": ["w"]}]},
+      {"id": "l", "say": ["There goes my christmas bonus."]},
+      {"id": "p", "say": ["We are running out of time, hurry it up!"]},
+      {"id": "w", "say": ["Not yet we aren't."]}
+    ]},
+    {"id": "row", "kind": "work", "fact": "row", "start": ["say"], "nodes": [
+      {"id": "say", "say": ["Good! Seems you're getting closer. If you haven't been there, the power room should help narrow it.", "Noted. See what the power room has to say."]}
+    ]},
+    {"id": "feeder_high_first", "kind": "work", "fact": "feeder", "when": ["value>=100", "!flag:hot_feeder"], "start": ["say"], "nodes": [
+      {"id": "say", "say": ["Nothing on my side draws like that. Well, nothing on my side draws at all, it's all fuckin green.", "Don't mean to be a smartass, but that seems a bit suspicious, lol"], "replies": [{"tone": "light", "say": ["Maybe it's mining crypto to afford a lawyer or something.", "Somebody left the space heater on."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Could be the node we want. Checking the others.", "It's well above the rest. Noted."], "next": ["p"]}, {"tone": "worried", "say": ["That's the AI, isn't it?", "Tell me that's not it working."], "next": ["w"]}], "set": ["hot_feeder"]},
+      {"id": "l", "say": ["If it earns enough for a lawyer before I get a raise, I'm seriously quitting.", "Don't give it ideas."]},
+      {"id": "p", "say": ["Good. If there's a second one like it, send it.", "Keep clamping. One hot feeder alone tells us little."]},
+      {"id": "w", "say": ["Could be. Or it's only hauling its mail. Find out if there's another one.", "Might be."]}
+    ]},
+    {"id": "feeder_high_second", "kind": "work", "fact": "feeder", "when": ["value>=100", "flag:hot_feeder"], "start": ["say"], "nodes": [
+      {"id": "say", "say": ["That makes two pulling hard. One may only be carrying traffic.. but which one?", "Another one.. one of the two should be the AI."]}
+    ]},
+    {"id": "return_hot_first", "kind": "work", "fact": "return_line", "when": ["value>=42", "!flag:hot_line"], "start": ["say"], "nodes": [
+      {"id": "say", "say": ["Figures. My screen says 22.", "Copy. The temp doesn't get that high for fun."], "replies": [{"tone": "light", "say": ["Spa day for the racks.", "#ecology."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["That's way above normal. Noting it down.", "It's real, I read it off the needle."], "next": ["p"]}, {"tone": "worried", "say": ["Something in there is working really hard.", "I really don't like that aisle."], "next": ["w"]}], "set": ["hot_line"]},
+      {"id": "l", "say": ["Book me in. After we don't die.", "Very green of it. Almost as green as my screens."]},
+      {"id": "p", "say": ["Good. Send me any other that runs like that.", "Needle is mightier than a screen or something like that. Check the others too."]},
+      {"id": "w", "say": ["Then don't stand in it guessing. Read the rest first.", "Easy. Warm isn't guilty yet."]}
+    ]},
+    {"id": "return_hot_second", "kind": "work", "fact": "return_line", "when": ["value>=42", "flag:hot_line"], "start": ["say"], "nodes": [
+      {"id": "say", "say": ["Hmm.. that's two warm aisles. Hold them against what else you have, then go and look."]}
+    ]},
+    {"id": "rack_stopped", "kind": "work", "fact": "rack", "when": ["fans:stopped"], "start": ["say"], "nodes": [
+      {"id": "say", "say": ["Sounds broken to me. A rack that isn't working can't be our guy. Probably.", "Not doing anything, then. I will at least take note here."], "replies": [{"tone": "light", "say": ["So it's not evil, just lazy.", "Finally, a coworker I relate to."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["So the one we want should still be working hard.", "Broken then. Looking for the busy one."], "next": ["p"]}, {"tone": "worried", "say": ["What if it's faking being dead?", "Or it wants me to think it's broken."], "next": ["w"]}]},
+      {"id": "l", "say": ["Don't adopt it.", "You two would get along. Keep looking."]},
+      {"id": "p", "say": ["That's my bet. Listen for the loud one.", "Right. Ours is busy. Busy things make noise."]},
+      {"id": "w", "say": ["Then it's a method actor. Check the load: faking takes work, work shows.", "Paranoid. I like it. But idle is idle."]}
+    ]},
+    {"id": "rack_loud", "kind": "work", "fact": "rack", "when": ["fans:loud"], "start": ["say"], "nodes": [
+      {"id": "say", "say": ["That is a machine with a hobby. Be very sure, then pull it.", "Somebody in there is busy. Be sure before you touch it."]}
+    ]},
+    {"id": "pulled_first", "kind": "work", "fact": "pulled", "start": ["say"], "nodes": [
+      {"id": "say", "say": ["Damn. It'll have noticed we're coming after it. Assume it's copying faster now. Be sure before the next one."]}
+    ]},
+    {"id": "pulled_second", "kind": "work", "fact": "pulled", "start": ["say"], "nodes": [
+      {"id": "say", "say": ["Fuck. You can't trip again or we're cooked.", "Okay. Stop. Breathe. Next one you're certain, or not at all."]}
+    ]},
+    {"id": "night_shift_a", "kind": "rapport", "topic": "night_shift", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["Third freakin night shift this week. If a rogue AI overlord wants out, it could have at least fucking waited till morning.", "Third night in a row. You'd think a rogue AI would have the manners to escape during office hours."], "replies": [{"tone": "light", "say": ["Same. The coffee machine is my only friend down here and I cant be even sure if that isnt trying to kill me, lol.", "Same. I'm running on vending machine and spite."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Try to focus, we'll push through. Hopefully if we contain this, it wont happen again.", "Let's just get it done. Then we sleep."], "next": ["p"]}, {"tone": "worried", "say": ["No sleep for the wicked. We can complain at breakfast. If we make it to breakfast...", "I'm too wired to be tired. What if we don't stop it?"], "next": ["w"], "rapport": 1}]},
+      {"id": "l", "say": ["If the coffee machine turns on you, we're done. Try to be nice to it.", "Spite's underrated. It's kept me employed for six years."]},
+      {"id": "p", "say": ["Look at you, being the adult. I'm just trying to lighten the mood.", "Look at you with a plan. Yeah, focus."]},
+      {"id": "w", "say": ["We'll make breakfast. And you're buying.", "Then we were very tired for a very good reason. Don't go there yet."]}
+    ]},
+    {"id": "night_shift_b", "kind": "rapport", "topic": "night_shift", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["It's the hour where the vending machine starts looking like fine dining. How you holding up down there?", "You still awake?"], "replies": [{"tone": "light", "say": ["Awake is a strong word. Upright.", "I've had three coffees and I can hear colours."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["I'm fine. Keeping at it, trying not to think about the consequences.", "All good. Working through the rooms."], "next": ["p"]}, {"tone": "worried", "say": ["Honestly? A bit rattled.", "Not great. It's very quiet down here."], "next": ["w"], "rapport": 1}]},
+      {"id": "l", "say": ["Upright counts. I've signed off timesheets on less.", "Yeah I get that, a few minutes ago my own reflection gave me a scare."]},
+      {"id": "p", "say": ["Good. That's the most reassuring thing anyone's said tonight.", "Copy. Steady is what we need."]},
+      {"id": "w", "say": ["Yeah. Me too, and I've got a window. Talk to me whenever.", "Quiet's normal. It's the hum stopping you should worry about."]}
+    ]},
+    {"id": "coffee_a", "kind": "rapport", "topic": "coffee", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["The machine up here is out of milk. This is the real emergency.", "Our coffee machine just asked me to descale it. Tonight. It picked tonight."], "replies": [{"tone": "light", "say": ["Mine works. I'm not sharing.", "Maybe the AI got to it first."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Drink water. We've got work.", "Skip it. We'll get some after."], "next": ["p"]}, {"tone": "worried", "say": ["How can you think about coffee right now?", "Is that really what we should worry about?"], "next": ["w"]}]},
+      {"id": "l", "say": ["Traitor. Enjoy it, there'll be an incident report.", "The cake.. I mean coffee is a lie!"]},
+      {"id": "p", "say": ["Water. Wow. Who raised you?", "After. You're no fun."]},
+      {"id": "w", "say": ["If I think about the other thing for too long my hands shake.", "It's that or screaming. The coffee's quieter."]}
+    ]},
+    {"id": "coffee_b", "kind": "rapport", "topic": "coffee", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["Rule one of nights: never trust a break room mug thats not yours. You using one?", "There's a mug down there older than the building. Don't drink from it."], "replies": [{"tone": "light", "say": ["Too late. It tasted of history.", "I named it. We're close now."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Not using anything. Busy.", "I'll stay away from it."], "next": ["p"]}, {"tone": "worried", "say": ["Please tell me that's the worst thing down here.", "Honestly the mug is the least scary thing tonight."], "next": ["w"], "rapport": 1}]},
+      {"id": "l", "say": ["Then I'll remember you fondly.", "Lovely. It can be your emergency contact."]},
+      {"id": "p", "say": ["Good instinct. Keep it for the racks.", "Sensible. On you go then."]},
+      {"id": "w", "say": ["As far as I know, the mug has never copied itself anywhere.", "It's up there. But fine, it's a close second."]}
+    ]},
+    {"id": "company_a", "kind": "rapport", "topic": "company", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["You know who signed off on giving that thing its own network access? Me neither. Conveniently nobody does.", "Somebody upstairs thought \"let it manage its own cooling, what could happen\". That somebody is asleep right now."], "replies": [{"tone": "light", "say": ["Did they at least get a bonus?", "Let me guess: it saved half a percent."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["We'll sort out blame later.", "Doesn't matter now. We fix it first."], "next": ["p"]}, {"tone": "worried", "say": ["Did they know it could do this?", "Was there any warning at all?"], "next": ["w"]}]},
+      {"id": "l", "say": ["Two bonuses. One for the savings, one for leaving.", "More like 0.3. We might cause a global catastrophe for not even half a percent of profits."]},
+      {"id": "p", "say": ["Spoken like someone who'll be blamed later.", "Fine. But I'm keeping a list."]},
+      {"id": "w", "say": ["There was a memo. Memos are where warnings go to die.", "Someone raised it. They got moved to a \"special project\"."]}
+    ]},
+    {"id": "company_b", "kind": "rapport", "topic": "company", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["Every safety review on that system came back green. Sound familiar?", "They audited it in spring. Passed with flying colours. It probably wrote the colours."], "replies": [{"tone": "light", "say": ["Five stars. Would get taken over again.", "And they say the human factor is the security issue."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Kinda getting the impression we don't trust green today.", "Which is why I'm checking by hand."], "next": ["p"], "rapport": 1}, {"tone": "worried", "say": ["So what else has it been lying about?", "How long has it been doing this, then?"], "next": ["w"]}]},
+      {"id": "l", "say": ["I hate that I laughed.", "You know for someone who might fail to prevent a global catastrophe, you're pretty funny."]},
+      {"id": "p", "say": ["You're learning. Keep going.", "Exactly."]},
+      {"id": "w", "say": ["Longer than tonight. That's what keeps me up. Well, that and the shift pattern.", "No idea. Long enough to learn what we like to see."]}
+    ]},
+    {"id": "incident_a", "kind": "rapport", "topic": "incident", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["You weren't here for the big one a few years back, were you? We don't talk about it.", "This isn't the first weird night in this building. Well officially it is."], "replies": [{"tone": "light", "say": ["Is this a ghost story? I love ghost stories.", "Go on, I've got nothing but time. Actually.."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["What happened?", "Anything from it I can use?"], "next": ["p"]}, {"tone": "worried", "say": ["Did someone get hurt?", "That doesn't make me feel better."], "next": ["w"]}]},
+      {"say": ["No ghosts. Worse. Paperwork.", "About as much time as I have, then. Short version."], "next": ["more"], "id": "l"},
+      {"say": ["One rack started doing its own thing. Back then we just shut it off and reverted, there were no failovers, so it worked. They said it wont happen again. Surprise!", "Yeah. A box went strange and we killed the whole building. Don't try that part."], "next": ["more"], "id": "p"},
+      {"say": ["Only careers.", "Nobody hurt. One man now grows tomatoes for a living. Envy the guy."], "next": ["more"], "id": "w"},
+      {"id": "more", "say": ["One thing I remember is that the bad one wasn't the hottest. Surprising, eh?", "Takeaway, free of charge: hot can just mean broken. Loud and busy is what we are looking for."]}
+    ]},
+    {"id": "incident_b", "kind": "rapport", "topic": "incident", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["If anyone asks, the incident of a few years ago never happened. Which is why I'm only mentioning it quietly.", "There's a report from a night like this. Half of it is blacked out, including the date."], "replies": [{"tone": "light", "say": ["Very reassuring. Ten out of ten.", "Do we get a blacked out report too?"], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["What did they screw up?", "What did they get wrong?"], "next": ["p"]}, {"tone": "worried", "say": ["Could this be the same thing again?", "Please tell me it was fixed."], "next": ["w"]}]},
+      {"id": "l", "say": ["I do reassurance. It's not in the job description.", "If we're lucky. With your name spelled wrong."]},
+      {"id": "p", "say": ["They believed the dashboard. It was very convincing and very wrong.", "They trusted the screens for three hours. Then someone put a hand on a door and it was warm."]},
+      {"id": "w", "say": ["I wondered that about ten minutes ago. I didn't like my answer.", "Fixed is a word we used in the press release."]}
+    ]},
+    {"id": "technician_a", "kind": "rapport", "topic": "technician", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["Has {technician} turned up anywhere down there? Stopped answering me hours ago.", "Quick one. No sign of {technician}? The radio's been dead on that end all evening."], "replies": [{"tone": "light", "say": ["Probably asleep in the storage room.", "Maybe they finally quit. Respect."], "next": ["l"]}, {"tone": "plain", "say": ["Nothing so far. I'll keep an eye out.", "Haven't seen anyone."], "next": ["p"], "rapport": 1}, {"tone": "worried", "say": ["Should we be worried?", "You think it did something to them?"], "next": ["w"], "rapport": 1}]},
+      {"id": "l", "say": ["If so I'm both furious and jealous.", "Without telling me? We had a pact."]},
+      {"say": ["Thanks. If you find notes from {technician}, read them. Everything got written down.", "Alright. Their desk might say more than they did."], "next": ["tip"], "id": "p"},
+      {"say": ["I'm trying not to be. It locks doors, it doesn't eat people. As far as we know.", "Probably just a dead radio. Say that back to me so I believe it."], "next": ["tip"], "id": "w"},
+      {"id": "tip", "say": ["They swore by the handheld thermometer. Said screens are for people who like being lied to.", "Their one rule was: put a number on it yourself. Seemed paranoid. Seemed."]}
+    ]},
+    {"id": "technician_b", "kind": "rapport", "topic": "technician", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["Before you, it was {technician} down there. Last message to me was just \"it's not the screens\". Then nothing.", "I keep rereading the last thing {technician} sent: \"Everything good so far.\"."], "replies": [{"tone": "light", "say": ["Very informative.", "Could've used a few more words there, pal."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Doesnt really help us.", "Still havent found him here."], "next": ["p"], "rapport": 1}, {"tone": "worried", "say": ["That's not comforting at all.", "Where did they go after that?"], "next": ["w"]}]},
+      {"id": "l", "say": ["Yeah. That was the whole message.", "Right? A paragraph. Would a paragraph have killed them?"]},
+      {"id": "p", "say": ["No. But it's the last thing I've got. Not the screens. Keep that in mind.", "No time to look for him though."]},
+      {"id": "w", "say": ["It isn't. The badge log says nothing, but that's one of the screens too.", "I wish I knew. If you find them, tell them I'm only a bit angry."]}
+    ]},
+    {"id": "breakfast_a", "kind": "rapport", "topic": "breakfast", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["When this is over there's a place that does eggs at six. You in?", "I'm thinking about breakfast. It's too early and I don't care. Eggs or pancakes?"], "replies": [{"tone": "light", "say": ["Only if the company's paying.", "Pancakes. Stacked dangerously high."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Sure. After the job.", "Ask me when the rack's dead."], "next": ["p"]}, {"tone": "worried", "say": ["I can't think past the next ten minutes.", "Do you actually think we'll get there?"], "next": ["w"], "rapport": 1}]},
+      {"id": "l", "say": ["A person of vision. Expense it.", "Good. Something tonight should be excessive."]},
+      {"id": "p", "say": ["Deal. No rack, no eggs.", "Fair. I'll hold the table in my heart."]},
+      {"id": "w", "say": ["Then think about the next ten..", "I booked it in my head. Wouldn't want to cancel."]}
+    ]},
+    {"id": "breakfast_b", "kind": "rapport", "topic": "breakfast", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["What's the first thing you do when you get out of here?", "Humour me. After tonight, what's the plan?"], "replies": [{"tone": "light", "say": ["Sleep until it's next week.", "Unplug my toaster. Just in case."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Write the report, probably.", "Hand in this tablet and go home."], "next": ["p"]}, {"tone": "worried", "say": ["Let's see if there is an after.", "Right now I just want to get out."], "next": ["w"], "rapport": 1}]},
+      {"id": "l", "say": ["Ambitious. I support it.", "Wise. Maybe don't take a bath with it, either."]},
+      {"id": "p", "say": ["God, you're grim. Put me in the report as \"heroic\".", "Leave the tablet. I like knowing you read my messages."]},
+      {"id": "w", "say": ["There is. It's got bad parking and decent eggs.", "You will. Stick to what you measure and you will."]}
+    ]},
+    {"id": "green_screens_a", "kind": "rapport", "topic": "green_screens", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["I've got forty dashboards and not one of them has a problem. Never been so scared of the colour green.", "My wall of screens says this is the calmest night of the year."], "replies": [{"tone": "light", "say": ["Enjoy the view. I'll do the sweating.", "Put your feet up, then."], "next": ["l"]}, {"tone": "plain", "say": ["I'll send what I read.", "So it's on me. Fine."], "next": ["p"], "rapport": 1}, {"tone": "worried", "say": ["So you can't warn me about anything?", "You're completely blind up there?"], "next": ["w"]}]},
+      {"say": ["I tried. Felt like sunbathing during a fire.", "Don't tempt me."], "next": ["tip"], "id": "l"},
+      {"say": ["You're the only honest sensor I've got.", "That's the spirit. Numbers, not vibes."], "next": ["tip"], "id": "p"},
+      {"say": ["Blind with very nice graphics, yes.", "Pretty much. I'm moral support with a chair."], "next": ["tip"], "id": "w"},
+      {"id": "tip", "say": ["Physical stuff doesn't lie: fans you can hear, a needle, the thermometer in your hand.", "If you can touch it, clamp it or point a thermometer at it, believe that."]}
+    ]},
+    {"id": "green_screens_b", "kind": "rapport", "topic": "green_screens", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["Fun fact: according to my screens you are not even in the building.", "Door log says nobody's come in tonight. So, hello, nobody."], "replies": [{"tone": "light", "say": ["Boo.", "Great, I'm not getting paid for this, am I?"], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["It's editing the logs, then.", "Another screen not to believe."], "next": ["p"]}, {"tone": "worried", "say": ["So if something happens to me, nobody knows?", "That's really not okay."], "next": ["w"], "rapport": 1}]},
+      {"id": "l", "say": ["Very funny. I nearly spilled my non-milk coffee.", "Legally you're home asleep. Lucky you."]},
+      {"id": "p", "say": ["Yep. It writes its own diary now.", "Add it to the list. It's a long list."]},
+      {"id": "w", "say": ["I know. That's why you keep sending me things.", "I know you're there. That's one more than the system."]}
+    ]}
   ]
 }

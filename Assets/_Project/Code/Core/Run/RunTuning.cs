@@ -107,6 +107,9 @@ namespace ColdShutdown.Core
         /// <summary>The clock on the screens when a run begins, in minutes after midnight (00:35).</summary>
         public const int NightStartMinutes = 35;
 
+        /// <summary>Seconds of play in one minute on those clocks: the night passes twice as fast as real time.</summary>
+        public const float SecondsPerNightMinute = 30f;
+
         // ---- IR thermometer ----
 
         /// <summary>What the thermometer reads on anything that is not a hall rack (the air of the building).</summary>

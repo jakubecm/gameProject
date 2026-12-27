@@ -318,7 +318,7 @@ namespace ColdShutdown.Runtime
         /// <summary>Keeps the clock and the boot going. Give it real time: it must run while the game is paused. The clock is the night's (<see cref="NightClock"/>).</summary>
         public void Tick(float deltaTime)
         {
-            int minute = Mathf.FloorToInt(startMinutes + NightClock.ElapsedSeconds / 60f) % (24 * 60);
+            int minute = Mathf.FloorToInt(startMinutes + NightClock.ElapsedSeconds / ColdShutdown.Core.RunTuning.SecondsPerNightMinute) % (24 * 60);
             if (minute != shownMinute)
             {
                 shownMinute = minute;

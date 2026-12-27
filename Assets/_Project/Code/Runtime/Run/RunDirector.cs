@@ -24,7 +24,7 @@ namespace ColdShutdown.Runtime
         [SerializeField] private TextAsset textsFile;
         [Tooltip("Prefabs/Props/ServiceTablet: the tablet the player carries.")]
         [SerializeField] private ServiceTablet tabletPrefab;
-        [Tooltip("Data/Run/operator_chat.json: the operator's messages.")]
+        [Tooltip("Data/Run/operator_chat.json: what Dispatch says.")]
         [SerializeField] private TextAsset chatFile;
 
         private GameFlow gameFlow;
@@ -34,7 +34,8 @@ namespace ColdShutdown.Runtime
         private PlaceholderMinigamePanel panel;
         private HeldTablet tablet;
         private ChatScript chatScript;
-        private OperatorChat chat;
+        private DispatchChat chat;
+        private readonly ITopicMemory topicMemory = new FileTopicMemory();
         private IrThermometer thermometer;
         private RunCase runCase;
         private RunState state;
@@ -71,8 +72,8 @@ namespace ColdShutdown.Runtime
         /// <summary>The service tablet in the player's hands, or null before there is a player.</summary>
         public HeldTablet Tablet => tablet;
 
-        /// <summary>The operator's messages of the current run.</summary>
-        public OperatorChat Chat => chat;
+        /// <summary>The conversation with Dispatch of the current run.</summary>
+        public DispatchChat Chat => chat;
 
         public ChatScript ChatScript => chatScript;
 
@@ -146,12 +147,13 @@ namespace ColdShutdown.Runtime
         {
             if (state != null) EnsureTablet();
             ShowUnread();
-            if (state == null || state.Phase != RunPhase.Playing || ClockFrozen) return;
+            if (state == null || state.Phase != RunPhase.Playing) return;
 
             var flow = Flow;
             if (flow != null && flow.State != GameState.Playing) return;
-            state.Tick(Time.deltaTime);
-            chat?.Update();
+            if (!ClockFrozen) state.Tick(Time.deltaTime);
+            // Typing takes real time, so Dispatch also answers while the tablet has the game paused.
+            chat?.Update(Time.unscaledDeltaTime);
         }
 
         // A corner line while messages wait, unless the tablet is up anyway.
@@ -214,7 +216,7 @@ namespace ColdShutdown.Runtime
             state.WrongDisconnect += OnWrongDisconnect;
             state.RunEnded += OnStateEnded;
             // After the director's own listeners, so a clue is logged before the operator answers it.
-            chat = new OperatorChat(state, chatScript.Rules);
+            chat = new DispatchChat(state, chatScript.Graph, topicMemory);
             NightClock.Source = () => state != null ? state.ElapsedSeconds : 0f;
 
             foreach (var pair in RackPlacement.ApplyCase(builder.GetComponentsInChildren<Rack>(), runCase, plan, builder.transform, LevelBuilder.RackSeed))
@@ -251,7 +253,11 @@ namespace ColdShutdown.Runtime
             tablet = holder.AddComponent<HeldTablet>();
             tablet.Init(camera, model, player.GetComponentInChildren<PlayerInputReader>(true), player.GetComponentInChildren<Interactor>(true), () => PlayerCanAct);
             // Putting the tablet away is pulling the cable.
-            tablet.Lowered += model.CloseLink;
+            tablet.Lowered += () =>
+            {
+                model.CloseLink();
+                chat?.LinkClosed();
+            };
         }
 
         private static int NewSeed() => (Environment.TickCount ^ Guid.NewGuid().GetHashCode()) & int.MaxValue;
@@ -294,6 +300,15 @@ namespace ColdShutdown.Runtime
         public bool Disconnect(RackId rack) => IsPlaying && state.Disconnect(rack);
 
         public bool Throttle() => IsPlaying && state.Throttle();
+
+        /// <summary>Sends a line of the Case log to Dispatch and brings the Chat to the front. False if it was sent before.</summary>
+        public bool SendFact(CaseFacts.Entry entry)
+        {
+            if (chat == null || !chat.Send(entry.Fact, entry.Message)) return false;
+
+            if (tablet != null && tablet.IsUp) tablet.Tablet.Desktop.Open(tablet.Tablet.Chat);
+            return true;
+        }
 
         /// <summary>
         /// Plugs the tablet into a rack's management port: it comes up with the Link program, the game is not paused, and the Breach runs
@@ -382,6 +397,7 @@ namespace ColdShutdown.Runtime
 
         private void OnWrongDisconnect(RackId rack)
         {
+            state.Log.RecordPulled(rack);
             var messages = texts.wrongDisconnectMessages;
             if (messages == null || messages.Length == 0) return;
             string message = messages[UnityEngine.Random.Range(0, messages.Length)];
