@@ -2,7 +2,7 @@
   "operatorName": "Dispatch",
   "systemName": "System",
   "messages": [
-    { "id": "start_hello", "from": "operator", "trigger": "start", "after": 8, "text": "Dispatch here. I am not able to tell you exactly which node is the rogue one, but I can give you tips where to look. I would start with the conference room, maybe there are some clues there." },
+    { "id": "start_hello", "from": "operator", "trigger": "start", "after": 8, "text": "Dispatch here. I am not able to tell you exactly which node is the rogue one, but I can give you tips where to look. I would start with the network room, the traffic going out of there might tell you something." },
     { "id": "start_screens", "from": "operator", "trigger": "start", "after": 25, "text": "It seems the AI has overtaken our telemetry data. Trust only what you measure." },
 
     { "id": "time_network", "from": "operator", "trigger": "time", "at": 150, "text": "Try checking the network room.  There is a brutal outgoing stream right now, if you trace where it comes from, you might find the source or at least narrow the search." },
