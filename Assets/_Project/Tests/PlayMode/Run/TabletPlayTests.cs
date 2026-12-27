@@ -16,7 +16,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
 {
     /// <summary>
     /// The service tablet in Main with a simulated keyboard and mouse: Tab raises and lowers it, the pointer clicks the hall map on the
-    /// world-space screen, the player cannot look around while the clock runs on, and the marks last as long as the run.
+    /// world-space screen, the game stands still and the player cannot move or look, and the marks last as long as the run.
     /// </summary>
     public class TabletPlayTests
     {
@@ -111,7 +111,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
         private Transform CaseContent() => director.Tablet.Tablet.Desktop.WindowOf(director.Tablet.Tablet.Case).Content;
 
         [UnityTest]
-        public IEnumerator ThePointerMarksTheMap_LookingIsLocked_AndTheMarksLastForTheRun()
+        public IEnumerator ThePointerMarksTheMap_TheGameStandsStill_AndTheMarksLastForTheRun()
         {
             yield return StartRun();
             var node = director.Case.Nodes[0];
@@ -124,13 +124,18 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsTrue(input.HandsBusy);
             Assert.IsTrue(Object.FindAnyObjectByType<Interactor>().Blocked, "E and F are off");
 
-            // The clock runs on; the mouse does not turn the player.
+            // The clock stands still; neither W nor the mouse moves the player.
             float time = director.State.ElapsedSeconds;
             float yaw = player.eulerAngles.y;
+            var place = player.position;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
             InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width / 2f, Screen.height / 2f), delta = new Vector2(400f, 0f) });
-            yield return new WaitForSecondsRealtime(0.3f);
-            Assert.Greater(director.State.ElapsedSeconds, time);
+            yield return new WaitForSecondsRealtime(0.5f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            Assert.AreEqual(0f, Time.timeScale);
+            Assert.AreEqual(time, director.State.ElapsedSeconds);
             Assert.AreEqual(yaw, player.eulerAngles.y, 0.01f);
+            Assert.Less(Vector3.Distance(place, player.position), 0.001f);
             Assert.IsTrue(director.Tablet.Tablet.Desktop.PointerVisible, "the pointer is drawn on the tablet");
 
             // An aisle, then the node's label.
@@ -147,6 +152,10 @@ namespace ColdShutdown.Tests.PlayMode.Run
             yield return Tap(Key.Tab);
             yield return Until(() => director.Tablet.State == TabletState.Lowered, "the tablet to go down");
             Assert.IsFalse(input.HandsBusy);
+            Assert.AreEqual(1f, Time.timeScale);
+            float after = director.State.ElapsedSeconds;
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.Greater(director.State.ElapsedSeconds, after, "the clock runs again");
             yield return RaiseTablet();
             Assert.AreEqual(AisleMark.RuledOut, director.State.Marks.Get(north));
             var caption = CaseContent().Find($"Box_{node.Code}/Aisle_{north.Code}").GetComponentInChildren<Text>().text;
@@ -167,6 +176,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
             yield return Tap(Key.Escape);
             Assert.IsFalse(director.Tablet.IsUp);
             Assert.AreEqual(GameState.Playing, flow.State);
+            Assert.AreEqual(1f, Time.timeScale);
             // The next Escape is the pause menu's, and Tab does nothing there.
             yield return Tap(Key.Escape);
             Assert.AreEqual(GameState.Paused, flow.State);
@@ -200,6 +210,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
             yield return null;
             Assert.IsFalse(director.Tablet.IsUp, "the run ended");
             yield return Until(() => flow.State == GameState.Ended, "the end screen");
+            Assert.AreEqual(0f, Time.timeScale, "the tablet letting go of its pause must not unfreeze the end screen");
             yield return Tap(Key.Tab);
             Assert.IsFalse(director.Tablet.IsUp, "Tab does nothing on the end screen");
         }

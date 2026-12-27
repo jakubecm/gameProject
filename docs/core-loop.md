@@ -155,7 +155,8 @@ message pool, audio, the technician.
 ## Service tablet (replaces the Tab notes)
 
 - A held item the player carries from the start. A key raises and lowers it. While raised: the mouse drives a pointer on
-  the tablet screen, looking around is locked, WASD still walks at crouch speed, the clock keeps running, E/F are off.
+  the tablet screen, **the game is paused** (clock and world stand still, so the player can think; this holds for every
+  app, the chat included), the player cannot move or look, E/F are off.
 - Built on the existing terminal app framework (`Desktop` / `ITerminalApp`, `UiFactory`, `DesktopTheme`) on a world-space
   canvas on the tablet model, not a new UI system.
 - Apps:
@@ -168,7 +169,8 @@ message pool, audio, the technician.
 
 **Built (task A1): the tablet, Case and Status.** `Tab` raises and lowers it; `Esc` lowers it too. It lowers itself when
 the run ends and when the pause menu, a minigame panel or a document opens; `Tab` does nothing in the briefing and on the
-end screen. While it is up the thermometer is off as well (crouching still works). Case map: a click on an aisle cycles
+end screen. While it is up the thermometer is off as well. The pause goes through `GamePause`, which the pause menu and
+the end screen use too, so letting go of the tablet never unfreezes them. Case map: a click on an aisle cycles
 that aisle, a click on a node's label cycles both. The log groups the facts: "Trace: row 2", "Feeder B2: 152.3 A" (by
 node until the cables of C1), "Return line B2-N: 51.0 °C", "B2-N07: 47.1 °C · fans stopped, load low"; every rack
 looked at is listed, the game filters nothing. The clue pop-ups still word the clues as sentences.

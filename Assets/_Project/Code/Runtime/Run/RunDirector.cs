@@ -78,12 +78,15 @@ namespace ColdShutdown.Runtime
             return rack != null && rackIds.TryGetValue(rack, out id);
         }
 
-        /// <summary>The player can act in the world: the run is being played, no panel of the run is open and the input is not taken by a terminal.</summary>
+        /// <summary>
+        /// The player can act in the world: the run is being played, no panel of the run is open, the input is not taken by a terminal and
+        /// nothing but the tablet itself has paused the game (so this also says whether the tablet may be up).
+        /// </summary>
         public bool PlayerCanAct
         {
             get
             {
-                if (!IsPlaying || uiDepth > 0 || Time.timeScale <= 0f) return false;
+                if (!IsPlaying || uiDepth > 0 || GamePause.IsHeldByOther(tablet)) return false;
                 var flow = Flow;
                 if (flow != null && flow.State != GameState.Playing) return false;
                 if (input == null) input = FindAnyObjectByType<PlayerInputReader>();
@@ -364,6 +367,8 @@ namespace ColdShutdown.Runtime
         // The run ended or a new one starts: nothing of the old panels stays.
         private void ResetUi()
         {
+            // Before the end screen freezes the game: the tablet lets go of its own pause.
+            if (tablet != null) tablet.Lower();
             panel.CloseSilently();
             overlay.HideAll();
             uiDepth = 0;

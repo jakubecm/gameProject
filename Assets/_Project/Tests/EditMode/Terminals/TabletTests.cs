@@ -38,6 +38,8 @@ namespace ColdShutdown.Tests.EditMode.Terminals
         [TearDown]
         public void TearDown()
         {
+            // The pause is global: a tablet left up must let go of it.
+            held.LowerNow();
             Object.DestroyImmediate(player);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -49,9 +51,9 @@ namespace ColdShutdown.Tests.EditMode.Terminals
             Assert.AreEqual(TabletState.Lowered, held.State);
             held.Toggle();
             Assert.AreEqual(TabletState.Raising, held.State);
-            Assert.IsTrue(input.HandsBusy, "no looking, a careful walk");
+            Assert.IsTrue(input.HandsBusy, "no moving or looking");
             Assert.IsTrue(interactor.Blocked, "E and F are off");
-            Assert.IsTrue(input.InputEnabled, "walking still works");
+            Assert.IsTrue(GamePause.IsPaused, "the game stands still while the tablet is up");
 
             held.Advance(HeldTablet.TransitionSeconds / 2f);
             Assert.AreEqual(TabletState.Raising, held.State, "an animation, not a cut");
@@ -62,6 +64,7 @@ namespace ColdShutdown.Tests.EditMode.Terminals
             Assert.AreEqual(TabletState.Lowering, held.State);
             Assert.IsFalse(input.HandsBusy);
             Assert.IsFalse(interactor.Blocked);
+            Assert.IsFalse(GamePause.IsPaused, "the game runs again");
             held.Advance(HeldTablet.TransitionSeconds / 2f);
             Assert.IsTrue(held.Tablet.gameObject.activeSelf, "still on its way down");
             held.Advance(HeldTablet.TransitionSeconds);
@@ -85,6 +88,25 @@ namespace ColdShutdown.Tests.EditMode.Terminals
             Assert.AreEqual(TabletState.Lowering, held.State);
             Assert.IsFalse(input.HandsBusy);
             Assert.IsFalse(interactor.Blocked);
+        }
+
+        [Test]
+        public void Lowering_LeavesAPauseSomethingElseHolds()
+        {
+            var menu = new object();
+            held.Raise();
+            GamePause.Request(menu);
+            try
+            {
+                held.Lower();
+                Assert.IsTrue(GamePause.IsPaused);
+                Assert.IsTrue(GamePause.IsHeldByOther(held));
+            }
+            finally
+            {
+                GamePause.Release(menu);
+            }
+            Assert.IsFalse(GamePause.IsPaused);
         }
 
         [Test]

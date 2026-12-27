@@ -48,9 +48,8 @@ namespace ColdShutdown.Runtime
         public bool InputEnabled { get; set; } = true;
 
         /// <summary>
-        /// The player holds up the service tablet: they walk (no faster than crouching) and may crouch, but cannot look, sprint or jump. The mouse
-        /// belongs to the tablet, so walking is read although the cursor is free, and a click does not lock it. Independent of
-        /// <see cref="InputEnabled"/>, which menus and panels own.
+        /// The player holds up the service tablet: they do not move or look, and the mouse belongs to the tablet, so a click does not lock
+        /// the cursor. Independent of <see cref="InputEnabled"/>, which menus and panels own.
         /// </summary>
         public bool HandsBusy { get; set; }
 
@@ -95,7 +94,7 @@ namespace ColdShutdown.Runtime
             }
         }
 
-        private bool CanRead => InputEnabled && (HandsBusy || !lockCursor || Cursor.lockState == CursorLockMode.Locked);
+        private bool CanRead => InputEnabled && !HandsBusy && (!lockCursor || Cursor.lockState == CursorLockMode.Locked);
 
         private void Awake()
         {
@@ -163,11 +162,6 @@ namespace ColdShutdown.Runtime
             }
 
             var walk = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
-            if (HandsBusy)
-            {
-                sprintToggled = false;
-                return new PlayerCommand { Move = walk, Crouch = crouchMode == ButtonMode.Toggle ? crouchToggled : wantsCrouch, Careful = true };
-            }
             if (sprint.WasPressedThisFrame()) sprintToggled = !sprintToggled;
             if (walk.y <= 0f) sprintToggled = false;
             bool wantsSprint = sprintMode == ButtonMode.Toggle ? sprintToggled : sprint.IsPressed();

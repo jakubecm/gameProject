@@ -15,10 +15,11 @@ namespace ColdShutdown.Runtime
 
     /// <summary>
     /// The service tablet in the player's hands (a child of the player's camera). Tab raises and lowers it with a short animation.
-    /// While it is up: the mouse drives a pointer on the tablet's screen, the player cannot look, sprint or jump and walks at crouch
-    /// speed (<see cref="PlayerInputReader.HandsBusy"/>), and nothing can be used with E or F (<see cref="Interactor.Blocked"/>).
-    /// The game, and the run's clock, keep running. It may only be up while <c>usable</c> says so; when that stops (the run ends, a
-    /// pause menu, a minigame panel or a document opens) it lowers itself. Escape lowers it too.
+    /// While it is up the game is paused (<see cref="GamePause"/>: the run's clock and the world stand still, so the player can think),
+    /// the mouse drives a pointer on the tablet's screen, the player cannot move or look (<see cref="PlayerInputReader.HandsBusy"/>),
+    /// and nothing can be used with E or F (<see cref="Interactor.Blocked"/>). Everything on the tablet runs on real time. It may only
+    /// be up while <c>usable</c> says so (which must not count the tablet's own pause); when that stops (the run ends, a pause menu, a
+    /// minigame panel or a document opens) it lowers itself. Escape lowers it too.
     /// </summary>
     public class HeldTablet : MonoBehaviour
     {
@@ -79,6 +80,7 @@ namespace ColdShutdown.Runtime
             if (IsUp || tablet == null || (usable != null && !usable())) return;
 
             State = TabletState.Raising;
+            GamePause.Request(this);
             if (input != null) input.HandsBusy = true;
             if (interactor != null) interactor.Blocked = true;
 
@@ -150,7 +152,7 @@ namespace ColdShutdown.Runtime
             }
 
             if (IsUp) UpdatePointer();
-            // Real time: the slide down also runs when a pause or an article stopped the game.
+            // Real time: the game is paused while the tablet is up.
             Advance(Time.unscaledDeltaTime);
             if (State != TabletState.Lowered && tablet != null) tablet.Tick(Time.unscaledDeltaTime);
         }
@@ -163,9 +165,11 @@ namespace ColdShutdown.Runtime
             if (tablet != null) ApplyPose();
         }
 
-        // Hands free again. The mouse goes back to looking only when nothing else has taken it (a menu or a panel keeps it).
+        // Hands free again and the tablet's pause let go. The mouse goes back to looking only when nothing else has taken it (a menu
+        // or a panel keeps it).
         private void Release()
         {
+            GamePause.Release(this);
             if (input != null) input.HandsBusy = false;
             if (interactor != null) interactor.Blocked = false;
             if (eventSystem != null) eventSystem.sendNavigationEvents = navigationEvents;

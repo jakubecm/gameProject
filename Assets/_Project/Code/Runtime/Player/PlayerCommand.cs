@@ -22,8 +22,5 @@ namespace ColdShutdown.Runtime
 
         /// <summary>True on the frame the jump button was pressed; the controller decides whether it can jump.</summary>
         public bool Jump;
-
-        /// <summary>The hands are busy (the service tablet is up): walking is no faster than crouching, without crouching.</summary>
-        public bool Careful;
     }
 }

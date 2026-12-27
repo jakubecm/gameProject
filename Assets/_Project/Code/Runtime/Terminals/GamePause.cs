@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ColdShutdown.Runtime
 {
     /// <summary>
-    /// Pauses the game while something asks for it (reading a lore article, task 3.2). Several things may ask at
+    /// Pauses the game while something asks for it (reading a lore article, the service tablet, the pause menu, the end screen). Several things may ask at
     /// the same time; the game runs again when the last one lets go. The time scale is stopped, so physics,
     /// animations and anything on scaled time stand still, while the interface keeps working.
     /// </summary>
@@ -14,6 +14,9 @@ namespace ColdShutdown.Runtime
         private static readonly HashSet<object> holders = new HashSet<object>();
 
         public static bool IsPaused => holders.Count > 0;
+
+        /// <summary>True when something other than <paramref name="owner"/> holds the pause (with a null owner: anything).</summary>
+        public static bool IsHeldByOther(object owner) => holders.Count > (owner != null && holders.Contains(owner) ? 1 : 0);
 
         /// <summary>Raised when the game stops (true) or runs again (false).</summary>
         public static event Action<bool> Changed;
