@@ -161,7 +161,7 @@ namespace ColdShutdown.Runtime
 
     /// <summary>
     /// The return-line board in the cooling plant: twelve dials, one per aisle of the hall, whose needles show the temperature of that aisle's
-    /// return line (the truth: the cooling plant's own panel lies). One interaction reads the whole board: all twelve readings go to the notes and
+    /// return line (the truth: the cooling plant's own panel lies). One interaction reads the whole board: all twelve readings go to the tablet's log and
     /// the player gets the aisle clue, naming the two aisles that run hot.
     /// </summary>
     public class ReturnLineBoard : RunStation

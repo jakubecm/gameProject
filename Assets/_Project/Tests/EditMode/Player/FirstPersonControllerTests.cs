@@ -55,6 +55,22 @@ namespace ColdShutdown.Tests.EditMode.Player
         }
 
         [Test]
+        public void WithBusyHands_ThePlayerWalksAtCrouchSpeed_WithoutCrouching_SprintingOrJumping()
+        {
+            Run(new PlayerCommand { Move = Vector2.up, Sprint = true, Careful = true }, 1f);
+            Assert.That(controller.HorizontalSpeed, Is.EqualTo(controller.CrouchSpeed).Within(0.05f));
+            Assert.IsFalse(controller.IsCrouching);
+            Assert.IsFalse(controller.IsSprinting);
+
+            Run(new PlayerCommand { Jump = true, Careful = true }, 0.2f);
+            Assert.IsTrue(controller.IsGrounded, "no jump with the tablet in the hands");
+
+            // Lowered again: the normal walk is back.
+            Run(new PlayerCommand { Move = Vector2.up }, 1f);
+            Assert.That(controller.HorizontalSpeed, Is.EqualTo(controller.WalkSpeed).Within(0.05f));
+        }
+
+        [Test]
         public void Releasing_TheInput_StopsThePlayer()
         {
             Run(new PlayerCommand { Move = Vector2.up }, 1f);

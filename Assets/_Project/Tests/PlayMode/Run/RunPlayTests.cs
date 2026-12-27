@@ -132,8 +132,10 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.AreEqual(runCase.Aisles.Count, director.State.Log.ReturnLines.Count);
             Assert.IsTrue(director.State.Candidates.IsSingleAisle, "node + aisle clues leave one aisle");
             Assert.AreEqual(runCase.RogueRack.AisleId, director.State.Candidates.SingleAisle.Value);
-            StringAssert.Contains(runCase.RogueRack.AisleId.Code, director.Notes.BuildText());
-            StringAssert.Contains("rogue rack is in aisle", director.Notes.BuildText());
+            string log = CaseApp.BuildLog(director.Texts, director.State.Log);
+            StringAssert.Contains("Return line " + runCase.RogueRack.AisleId.Code, log, "the raw reading is logged");
+            StringAssert.Contains("Trace: row " + runCase.RogueNode.Row, log);
+            StringAssert.Contains("Feeder " + runCase.RelayNode.Code, log);
 
             // A decoy: a wrong disconnect, the copy jumps.
             float before = director.State.Exfiltration;
@@ -143,7 +145,8 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsNotNull(observed, "inspecting a rack puts it in the notes");
             Assert.AreEqual(RackFans.Stopped, observed.Fans);
             Assert.IsFalse(observed.Temperature.HasValue, "the temperature comes only from the thermometer");
-            StringAssert.Contains(decoy.ToString(), director.Notes.BuildText());
+            StringAssert.Contains(decoy.ToString(), CaseApp.BuildLog(director.Texts, director.State.Log));
+            Assert.AreEqual(AisleMark.Unknown, director.State.Marks.Get(decoy.AisleId), "the game marks nothing by itself");
             Assert.AreEqual(1, director.State.WrongDisconnects);
             Assert.Greater(director.State.Exfiltration, before);
             Assert.AreEqual(RunPhase.Playing, director.State.Phase);

@@ -163,6 +163,12 @@ labels, transformer plate, switchgear tag, UPS tag; material `PlantLabels`).
 | `Rack` [Hall] | 42 U rack 0.6 x 2.0 x 1.2, only the front modelled; Runtime `Rack.Configure(openable, seed)`. Closed: fixed door, flush handle, no interaction. Openable: pulled-out lever handle, door ajar, `RackDoor` on the door hinge (F opens fully / shuts; only looking at the door offers it, the body's collider stops behind the door), `RackGlow` (subtle breathing white-beige outline quad `DoorGlow` (material colour 1.3 x brighter than before), `T_RackGlow`, lit only while the door is shut perfectly). Door: hex grille `T_RackGrille` (alpha, mipmapped, anisotropic) | every hall rack slot and the 2 security-office slots (placed by `RackPlacement`, not in prefabs; its openable rack is never the first or last of its run of racks, except in the 2-rack security office) |
 | `HallSign` [Hall] | white cube on two rods (bottom at 4.2 m), the tile code on all four faces (`HallSign.Code`) | one per hall tile |
 
+## Held tools
+
+| Prop | Model | Used |
+|---|---|---|
+| `ServiceTablet` [Tools] | rugged service tablet 28 x 18 cm: graphite body, yellow corner bumpers, three side keys, antenna stub, back strap; screen 24 x 13.5 cm (part `Tablet_Screen`, +Z) with a world-space canvas and Runtime `ServiceTablet` (added by `TabletTool`). Pivot in the middle of the screen's surface (it is held, not put down); no collider | carried by the player (`RunDirector` spawns it under the camera), not in any room |
+
 **Rack fillings:** 12 deterministic random 42 U fillings (`ContentVariants`) as shared meshes in `Art/Meshes/Racks/`,
 listed in `Data/RackContents.asset` (`RackContentLibrary`); a rack picks one by its seed. The servers are the six items below (one
 file each in `World/Props/Hall/RackItems/`, shared hole / port / symbol helpers in `RackItemParts.cs`: ports are real holes cut into plates by `PlateWithHoles` with an inside from `RackParts.Cavity`, chosen by `RackItem`; all 19" wide, fronts at `ServerFront`, built as geometry plus generated

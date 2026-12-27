@@ -2,6 +2,12 @@ using UnityEngine;
 
 namespace ColdShutdown.Runtime
 {
+    /// <summary>A program whose window shows values that change while it is open; whoever runs the screen calls <see cref="Refresh"/> now and then.</summary>
+    public interface ILiveApp
+    {
+        void Refresh();
+    }
+
     /// <summary>
     /// A program on the terminal desktop: it has an icon, and a window with its own content. The desktop makes the
     /// window around it (title bar, close button, taskbar entry); the program fills the content area.

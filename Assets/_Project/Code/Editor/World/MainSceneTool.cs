@@ -128,9 +128,14 @@ namespace ColdShutdown.Editor
             var texts = AssetDatabase.LoadAssetAtPath<TextAsset>(RunTextsPath);
             if (texts == null) Debug.LogError($"{RunTextsPath} not found: the run has no texts.");
 
+            var tabletPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Props.PathOf(Prop.ServiceTablet));
+            var tablet = tabletPrefab != null ? tabletPrefab.GetComponent<ServiceTablet>() : null;
+            if (tablet == null) Debug.LogError("The service tablet prefab is missing: run Tools/Cold Shutdown/Create Preview Scene. The run has no tablet.");
+
             var serialized = new SerializedObject(director);
             serialized.FindProperty("levelBuilder").objectReferenceValue = builder;
             serialized.FindProperty("textsFile").objectReferenceValue = texts;
+            serialized.FindProperty("tabletPrefab").objectReferenceValue = tablet;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return director;
         }

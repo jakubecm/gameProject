@@ -99,6 +99,8 @@ namespace ColdShutdown.Editor
             Props.DeleteObsoleteProps();
             // The workstation is the game's computer: wire its screens after the models are rebuilt.
             TerminalTool.BuildTerminalPrefab();
+            // The held service tablet: its screen on the model. Main's run director spawns it.
+            TabletTool.BuildTabletPrefab();
             HallBuilder.BakeHall(parsed.Layout);
             WorldLighting.ApplyPipeline();
             AssetDatabase.SaveAssets();

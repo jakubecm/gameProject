@@ -107,6 +107,9 @@ namespace ColdShutdown.Editor
         // Server hall
         Rack,
         HallSign,
+
+        // Held tools
+        ServiceTablet,
     }
 
     /// <summary>Marks the static method <c>void Build(Transform root)</c> that builds a <see cref="Prop"/>.</summary>

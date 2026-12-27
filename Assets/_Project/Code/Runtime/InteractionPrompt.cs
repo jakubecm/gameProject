@@ -13,6 +13,7 @@ namespace ColdShutdown.Runtime
     {
         private Interactor interactor;
         private GameObject canvasRoot;
+        private Canvas canvas;
         private Text label;
         private GameObject barRoot;
         private RectTransform barFill;
@@ -50,6 +51,9 @@ namespace ColdShutdown.Runtime
         // A prompt can change while it is looked at (a station's lock counts down, a rack's door opens): the text follows.
         private void Update()
         {
+            // No dot and no hint while the hands are busy.
+            if (canvas != null) canvas.enabled = !interactor.Blocked;
+
             var target = interactor.Focused;
             if (target == null) return;
 
@@ -100,7 +104,7 @@ namespace ColdShutdown.Runtime
             canvasObject.transform.SetParent(transform, false);
             canvasRoot = canvasObject;
 
-            var canvas = canvasObject.GetComponent<Canvas>();
+            canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 
             var scaler = canvasObject.GetComponent<CanvasScaler>();

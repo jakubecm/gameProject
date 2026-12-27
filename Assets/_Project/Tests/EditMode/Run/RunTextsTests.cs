@@ -57,18 +57,29 @@ namespace ColdShutdown.Tests.EditMode.Run
             StringAssert.Contains("{temperature}", texts.thermometerRack);
             StringAssert.Contains("{temperature}", texts.thermometerOtherRack);
             StringAssert.Contains("{temperature}", texts.thermometerRoom);
-            StringAssert.Contains("{aisle}", texts.notesAisle);
-            StringAssert.Contains("{aisles}", texts.notesAisles);
-            StringAssert.Contains("{readings}", texts.notesReturnLines);
-            StringAssert.Contains("{readings}", texts.notesFeeders);
-            StringAssert.Contains("{details}", texts.notesRackLine);
-            StringAssert.Contains("{fans}", texts.notesRackInspection);
-            StringAssert.Contains("{load}", texts.notesRackInspection);
+            StringAssert.Contains("{row}", texts.logTrace);
+            StringAssert.Contains("{amps}", texts.logFeeder);
+            StringAssert.Contains("{aisle}", texts.logReturnLine);
+            StringAssert.Contains("{temperature}", texts.logReturnLine);
+            StringAssert.Contains("{rack}", texts.logRack);
+            StringAssert.Contains("{details}", texts.logRack);
+            StringAssert.Contains("{fans}", texts.logRackInspection);
+            StringAssert.Contains("{load}", texts.logRackInspection);
             StringAssert.Contains("{percent}", texts.uplinkLine);
             StringAssert.Contains("{amps}", texts.feederReading);
             StringAssert.Contains("{seconds}", texts.stationLockedPrompt);
             StringAssert.Contains("{prompt}", texts.stationLockedPrompt);
             foreach (var message in texts.wrongDisconnectMessages) StringAssert.Contains("{rack}", message);
+        }
+
+        [Test]
+        public void NoText_StillSpeaksOfTheTabNotes()
+        {
+            var file = AssetDatabase.LoadAssetAtPath<TextAsset>(Path);
+            StringAssert.DoesNotContain("your notes", file.text.ToLowerInvariant());
+            var texts = Load();
+            StringAssert.Contains("tablet", texts.runStartedHint);
+            StringAssert.Contains("tablet", string.Join(" ", texts.briefingParagraphs));
         }
 
         [Test]

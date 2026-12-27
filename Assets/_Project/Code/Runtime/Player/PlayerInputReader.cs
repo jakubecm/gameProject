@@ -47,6 +47,13 @@ namespace ColdShutdown.Runtime
         /// <summary>False while something else (a terminal, a menu) owns the input; the player then stands still.</summary>
         public bool InputEnabled { get; set; } = true;
 
+        /// <summary>
+        /// The player holds up the service tablet: they walk (no faster than crouching) and may crouch, but cannot look, sprint or jump. The mouse
+        /// belongs to the tablet, so walking is read although the cursor is free, and a click does not lock it. Independent of
+        /// <see cref="InputEnabled"/>, which menus and panels own.
+        /// </summary>
+        public bool HandsBusy { get; set; }
+
         /// <summary>Whether Escape frees the cursor. The pause screen turns this off: it frees the cursor itself and gives it back on resume.</summary>
         public bool EscapeFreesCursor { get; set; } = true;
 
@@ -88,7 +95,7 @@ namespace ColdShutdown.Runtime
             }
         }
 
-        private bool CanRead => InputEnabled && (!lockCursor || Cursor.lockState == CursorLockMode.Locked);
+        private bool CanRead => InputEnabled && (HandsBusy || !lockCursor || Cursor.lockState == CursorLockMode.Locked);
 
         private void Awake()
         {
@@ -140,7 +147,7 @@ namespace ColdShutdown.Runtime
             var keyboard = Keyboard.current;
             var mouse = Mouse.current;
             if (EscapeFreesCursor && keyboard != null && keyboard.escapeKey.wasPressedThisFrame) SetCursorLocked(false);
-            else if (mouse != null && mouse.leftButton.wasPressedThisFrame && InputEnabled) SetCursorLocked(true);
+            else if (mouse != null && mouse.leftButton.wasPressedThisFrame && InputEnabled && !HandsBusy) SetCursorLocked(true);
         }
 
         /// <summary>Reads this frame's input. Called by the controller once per frame.</summary>
@@ -156,6 +163,11 @@ namespace ColdShutdown.Runtime
             }
 
             var walk = Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1f);
+            if (HandsBusy)
+            {
+                sprintToggled = false;
+                return new PlayerCommand { Move = walk, Crouch = crouchMode == ButtonMode.Toggle ? crouchToggled : wantsCrouch, Careful = true };
+            }
             if (sprint.WasPressedThisFrame()) sprintToggled = !sprintToggled;
             if (walk.y <= 0f) sprintToggled = false;
             bool wantsSprint = sprintMode == ButtonMode.Toggle ? sprintToggled : sprint.IsPressed();

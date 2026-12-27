@@ -3,12 +3,21 @@ using System.Collections.Generic;
 
 namespace ColdShutdown.Core
 {
-    /// <summary>What the player has measured or read so far in one run: the cooling plant's return lines, the feeders and the racks. The notes show it.</summary>
+    /// <summary>What the player has measured or read so far in one run: the trace, the feeders, the cooling plant's return lines and the racks. The tablet shows it.</summary>
     public sealed class RunLog
     {
         private readonly List<(AisleId Aisle, float Celsius)> returnLines = new List<(AisleId, float)>();
         private readonly List<(HallNode Node, float Amps)> feeders = new List<(HallNode, float)>();
         private readonly List<RackObservation> racks = new List<RackObservation>();
+
+        /// <summary>The hall row the trace in the network room found; null until it was solved.</summary>
+        public int? TraceRow { get; private set; }
+
+        public void RecordRow(int row)
+        {
+            TraceRow = row;
+            Changed?.Invoke();
+        }
 
         /// <summary>The return lines as the player read them (all of them at once), in the order of the hall; empty until the board was read.</summary>
         public IReadOnlyList<(AisleId Aisle, float Celsius)> ReturnLines => returnLines;

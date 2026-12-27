@@ -83,6 +83,7 @@ namespace ColdShutdown.Runtime
         private float pitch;
         private bool crouched;
         private bool sprinting;
+        private bool careful;
         private bool exhausted;
         private float stamina = 1f;
         private float staminaRecoveryTimer;
@@ -147,6 +148,8 @@ namespace ColdShutdown.Runtime
 
         public float SprintSpeed => sprintSpeed;
 
+        public float CrouchSpeed => crouchSpeed;
+
         /// <summary>Steps taken; see <see cref="StrideModel"/>.</summary>
         public float StridePhase => stride.Phase;
 
@@ -174,7 +177,8 @@ namespace ColdShutdown.Runtime
             Look(command.Look);
             UpdateCrouch(command.Crouch, deltaTime);
             UpdateSprint(command, deltaTime);
-            Move(command.Move, command.Jump, deltaTime);
+            careful = command.Careful;
+            Move(command.Move, command.Jump && !command.Careful, deltaTime);
             cameraPivot.localPosition = new Vector3(0f, height - eyeBelowTop, 0f);
         }
 
@@ -260,7 +264,7 @@ namespace ColdShutdown.Runtime
             bool unlimited = sprintDuration <= 0f;
             bool upright = !crouched && height >= standingHeight - 0.001f;
             // A sprint that began on the ground carries through a jump or a fall; it cannot start in the air.
-            bool wantsSprint = command.Sprint && command.Move.y >= sprintForwardThreshold && upright && (IsGrounded || sprinting);
+            bool wantsSprint = command.Sprint && !command.Careful && command.Move.y >= sprintForwardThreshold && upright && (IsGrounded || sprinting);
             bool canSprint = unlimited || (!exhausted && stamina > 0f);
             SetSprinting(wantsSprint && canSprint);
 
@@ -325,6 +329,7 @@ namespace ColdShutdown.Runtime
         {
             move = Vector2.ClampMagnitude(move, 1f);
             float maxSpeed = sprinting ? sprintSpeed : Mathf.Lerp(walkSpeed, crouchSpeed, CrouchAmount);
+            if (careful) maxSpeed = Mathf.Min(maxSpeed, crouchSpeed);
             // In the air the speed from the ground is kept, and steering is weaker.
             if (!IsGrounded) maxSpeed = Mathf.Max(maxSpeed, horizontalVelocity.magnitude);
             var desired = (transform.right * move.x + transform.forward * move.y) * maxSpeed;

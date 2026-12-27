@@ -22,13 +22,15 @@ namespace ColdShutdown.Runtime
         [SerializeField] private LevelBuilder levelBuilder;
         [Tooltip("Data/Run/run_texts.json")]
         [SerializeField] private TextAsset textsFile;
+        [Tooltip("Prefabs/Props/ServiceTablet: the tablet the player carries.")]
+        [SerializeField] private ServiceTablet tabletPrefab;
 
         private GameFlow gameFlow;
         private bool flowHooked;
         private RunTexts texts;
         private RunOverlay overlay;
         private PlaceholderMinigamePanel panel;
-        private NotesOverlay notes;
+        private HeldTablet tablet;
         private IrThermometer thermometer;
         private RunCase runCase;
         private RunState state;
@@ -62,7 +64,8 @@ namespace ColdShutdown.Runtime
 
         public IrThermometer Thermometer => thermometer;
 
-        public NotesOverlay Notes => notes;
+        /// <summary>The service tablet in the player's hands, or null before there is a player.</summary>
+        public HeldTablet Tablet => tablet;
 
         public LevelBuilder LevelBuilder => levelBuilder;
 
@@ -91,8 +94,10 @@ namespace ColdShutdown.Runtime
         /// <summary>Debug: the clock does not advance.</summary>
         public bool ClockFrozen { get; set; }
 
-        /// <summary>True while a panel of the run is open, and in the frame it closed: <see cref="GameFlow"/> then leaves Escape alone.</summary>
-        public bool ConsumesEscape => uiDepth > 0 || escapeFrame == Time.frameCount;
+        /// <summary>
+        /// True while a panel of the run or the tablet is open, and in the frame it closed: <see cref="GameFlow"/> then leaves Escape alone.
+        /// </summary>
+        public bool ConsumesEscape => uiDepth > 0 || escapeFrame == Time.frameCount || (tablet != null && (tablet.IsUp || tablet.ConsumedEscape));
 
         /// <summary>A new run was prepared (a level was built): the briefing is next.</summary>
         public event Action<RunState> RunPrepared;
@@ -108,9 +113,6 @@ namespace ColdShutdown.Runtime
             panel = new GameObject("Minigame Panel").AddComponent<PlaceholderMinigamePanel>();
             panel.transform.SetParent(transform, false);
             panel.Init(this);
-            notes = new GameObject("Notes Overlay").AddComponent<NotesOverlay>();
-            notes.transform.SetParent(transform, false);
-            notes.Init(this);
             thermometer = new GameObject("IR Thermometer").AddComponent<IrThermometer>();
             thermometer.transform.SetParent(transform, false);
             thermometer.Init(this);
@@ -128,6 +130,7 @@ namespace ColdShutdown.Runtime
 
         private void Update()
         {
+            if (state != null) EnsureTablet();
             if (state == null || state.Phase != RunPhase.Playing || ClockFrozen) return;
 
             var flow = Flow;
@@ -159,6 +162,11 @@ namespace ColdShutdown.Runtime
         private void OnLevelBuilt(LevelBuilder builder)
         {
             ResetUi();
+            if (tablet != null)
+            {
+                tablet.LowerNow();
+                tablet.Tablet.ResetForRun();
+            }
             hallRacks.Clear();
             rackIds.Clear();
             feedersRead.Clear();
@@ -190,9 +198,31 @@ namespace ColdShutdown.Runtime
                 station.Init(this, pair.Key, pair.Value);
             }
             StationSpawner.Spawn(this, builder);
+            EnsureTablet();
 
             RunPrepared?.Invoke(state);
             TryShowBriefing();
+        }
+
+        // The tablet hangs on the player's camera. Made when there is a player, and again if the player was rebuilt.
+        private void EnsureTablet()
+        {
+            if (tablet != null || tabletPrefab == null || levelBuilder == null || levelBuilder.Player == null) return;
+
+            var player = levelBuilder.Player;
+            var camera = player.GetComponentInChildren<Camera>(true);
+            if (camera == null) return;
+
+            var holder = new GameObject("Held Tablet");
+            holder.transform.SetParent(camera.transform, false);
+            var model = Instantiate(tabletPrefab, holder.transform);
+            // Nothing of it may stand in the way of the view ray or of the player.
+            foreach (var collider in model.GetComponentsInChildren<Collider>(true)) Destroy(collider);
+            foreach (var part in model.GetComponentsInChildren<Transform>(true)) part.gameObject.isStatic = false;
+            model.Build(this);
+
+            tablet = holder.AddComponent<HeldTablet>();
+            tablet.Init(camera, model, player.GetComponentInChildren<PlayerInputReader>(true), player.GetComponentInChildren<Interactor>(true), () => PlayerCanAct);
         }
 
         private static int NewSeed() => (Environment.TickCount ^ Guid.NewGuid().GetHashCode()) & int.MaxValue;
@@ -251,7 +281,7 @@ namespace ColdShutdown.Runtime
         public bool HasReadFeeder(HallNode node) => feedersRead.Contains(node);
 
         /// <summary>
-        /// The return-line board: reads all twelve return lines into the notes and gives the aisle clue (the two aisles that run hot).
+        /// The return-line board: reads all twelve return lines into the tablet's log and gives the aisle clue (the two aisles that run hot).
         /// Returns the clue, also when the player had it already.
         /// </summary>
         public AisleClue ReadReturnLines()
@@ -270,7 +300,7 @@ namespace ColdShutdown.Runtime
             state.Log.RecordInspection(rack, reading.Fans, reading.Load);
         }
 
-        /// <summary>The IR thermometer was held on a hall rack long enough to read it: the front temperature goes to the notes.</summary>
+        /// <summary>The IR thermometer was held on a hall rack long enough to read it: the front temperature goes to the tablet's log.</summary>
         public void NoteTemperature(RackId rack, float celsius)
         {
             if (state != null) state.Log.RecordTemperature(rack, celsius);
@@ -292,7 +322,12 @@ namespace ColdShutdown.Runtime
             }
         }
 
-        private void OnClueFound(IClue clue) => overlay.Toast(ClueSentence(clue), ClueToastSeconds);
+        private void OnClueFound(IClue clue)
+        {
+            // The tablet's log keeps the raw fact of the trace; the other clues come from readings that are logged as they are taken.
+            if (clue is HallRowClue row) state.Log.RecordRow(row.Row);
+            overlay.Toast(ClueSentence(clue), ClueToastSeconds);
+        }
 
         private void OnWrongDisconnect(RackId rack)
         {
@@ -331,7 +366,6 @@ namespace ColdShutdown.Runtime
         {
             panel.CloseSilently();
             overlay.HideAll();
-            notes.Hide();
             uiDepth = 0;
         }
 
@@ -360,7 +394,9 @@ namespace ColdShutdown.Runtime
             if (runCase == null) return "No run.";
             string decoys = string.Join(", ", runCase.Decoys.Select(rack => rack.ToString()));
             return $"Seed {runCase.Seed}\nRogue rack: {runCase.RogueRack}\nRelay node: {runCase.RelayNode} (hot aisle {runCase.RelayAisle})\n" +
-                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}";
+                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}\n" +
+                   $"Candidates: {string.Join(", ", state.Candidates.Nodes.Select(node => node.Code))} | aisles {state.Candidates.Aisles.Count}" +
+                   (state.Candidates.IsSingleAisle ? $" ({state.Candidates.SingleAisle})" : string.Empty);
         }
 
         public void DebugAddExfiltration(float amount)

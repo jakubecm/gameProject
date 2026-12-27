@@ -64,8 +64,13 @@ namespace ColdShutdown.Runtime
         /// <summary>Raised when the computer goes off, starts booting, is on, or starts shutting down.</summary>
         public event Action<PowerState> PowerChanged;
 
-        public Desktop(RectTransform root, DesktopTheme theme, bool startOn = true, float startMinutes = 2f * 60f + 13f, Texture wallpaperPicture = null)
+        private readonly bool canShutDown;
+
+        /// <summary><paramref name="canShutDown"/> false: no Start menu (the service tablet is always on).</summary>
+        public Desktop(RectTransform root, DesktopTheme theme, bool startOn = true, float startMinutes = 2f * 60f + 13f, Texture wallpaperPicture = null,
+            bool canShutDown = true)
         {
+            this.canShutDown = canShutDown;
             this.theme = theme;
             this.startMinutes = startMinutes;
 
@@ -107,6 +112,7 @@ namespace ColdShutdown.Runtime
             UiFactory.Place((RectTransform)shutDown.transform, UiFactory.TopLeft, new Vector2(8f, -8f), new Vector2(214f, 48f));
             shutDown.onClick.AddListener(ShutDown);
             start.onClick.AddListener(ToggleStartMenu);
+            start.gameObject.SetActive(canShutDown);
             CloseStartMenu();
 
             // The boot and shutdown screen.
@@ -457,7 +463,8 @@ namespace ColdShutdown.Runtime
                 var window = windows[i];
                 var button = UiFactory.Button("Task_" + window.App.Id, taskLayer, window.App.Title, theme, theme.smallSize + 1,
                     new Color(1f, 1f, 1f, 0.14f), theme.taskbarText);
-                UiFactory.Place((RectTransform)button.transform, UiFactory.BottomLeft, new Vector2(108f + i * 176f, 4f), new Vector2(168f, TaskbarHeight - 8f));
+                float first = canShutDown ? 108f : 8f;
+                UiFactory.Place((RectTransform)button.transform, UiFactory.BottomLeft, new Vector2(first + i * 176f, 4f), new Vector2(168f, TaskbarHeight - 8f));
                 button.onClick.AddListener(() => Focus(window));
 
                 var picture = theme.IconFor(window.App.Id);

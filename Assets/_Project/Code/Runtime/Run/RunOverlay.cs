@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace ColdShutdown.Runtime
 {
-    /// <summary>Screen-space canvases of the run (briefing, messages, notes, the minigame panel), in the look of <see cref="UiKit"/>.</summary>
+    /// <summary>Screen-space canvases of the run (briefing, messages, the minigame panel), in the look of <see cref="UiKit"/>.</summary>
     internal static class RunUi
     {
         /// <summary>Below the menus of <see cref="GameFlow"/> (canvas order 100), above the game.</summary>

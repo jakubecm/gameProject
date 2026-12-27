@@ -79,8 +79,11 @@ namespace ColdShutdown.Core
 
         public CandidateSet Candidates { get; }
 
-        /// <summary>What the player has measured and read (the notes show it).</summary>
+        /// <summary>What the player has measured and read (the tablet's Case app shows it).</summary>
         public RunLog Log { get; } = new RunLog();
+
+        /// <summary>The player's own marks on the hall map (tablet). A new run starts with none.</summary>
+        public CaseMarks Marks { get; } = new CaseMarks();
 
         public RunPhase Phase { get; private set; } = RunPhase.Briefing;
 

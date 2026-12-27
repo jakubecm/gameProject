@@ -95,7 +95,7 @@ one at a time, through the same result contract.
   aisles, racks) that clues narrow; it can tell when one node and when one aisle is left. Row + power + aisle leave exactly
   the rogue aisle (tested over 1000 seeds); because the relay node is always in another row, row + aisle is already
   enough, power + aisle alone leaves two aisles. `RunLog` (pure): the return-line readings, feeder currents and racks
-  looked at (thermometer temperature, fans, load); the notes show it.
+  looked at (thermometer temperature, fans, load) and the trace's hall row; the tablet shows it.
 - `ExfiltrationClock`: progress 0-1, base duration 16 min (Normal), rate multiplier, `Throttle()` (x0.5 for 60 s,
   120 s cooldown), `WrongDisconnect()` (+8 % now, rate x1.25, stacks). Pure: advanced by `Tick(deltaSeconds)`.
 - `RunState`: Briefing -> Playing -> Won / Lost, elapsed time, clues found, wrong disconnects, seed. C# events:
@@ -111,8 +111,8 @@ one at a time, through the same result contract.
 - Racks: a rack's **temperature comes only from the IR thermometer** (`IrThermometer`: hold `T` or the right mouse
   button; the front temperature of the hall rack under the crosshair, a normal rack temperature for the security
   office's racks, the room temperature (`RunTuning.RoomTemperature`) for anything else; a rack held in view is written to
-  the notes). `E` on a rack works only with its door open (`F` opens it): the first `E` is Inspect (fans and load,
-  also written to the notes, never the temperature), after that `E` Connect to management port -> placeholder Breach ->
+  the tablet's log). `E` on a rack works only with its door open (`F` opens it): the first `E` is Inspect (fans and load,
+  also written to the tablet's log, never the temperature), after that `E` Connect to management port -> placeholder Breach ->
   hold `E` 3 s "Cut network", then hold 5 s "Cut power". Closed racks offer nothing on `E`.
   Rogue rack -> Won. Any other rack -> `WrongDisconnect` and a terminal-style message from the AI.
 - Network room (MeetMeRoom): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
@@ -121,10 +121,9 @@ one at a time, through the same result contract.
   amperes; a **panel display** showing every feeder as nominal. Reading both high feeders gives `PowerClue`.
 - Cooling plant (CoolingPlant): the **return-line board** (`ReturnLineBoard`, 12 `AnalogGauge` dials, north aisles on the top
   row, one column per node; the needles show the real values, normal band 26-36 °C, hot 46-56 °C on a 20-60 °C scale)
-  and the lying panel plate. One `E` reads the whole board: all twelve readings go to the notes and the player gets
+  and the lying panel plate. One `E` reads the whole board: all twelve readings go to the tablet's log and the player gets
   `AisleClue` (both hot aisles, in random order). The thermometer starts with the player for now (later: storage).
-- Notes (Tab): possible nodes and aisles (listed when four or fewer), the return-line and feeder readings, and the racks
-  looked at (once the aisle is known only that aisle's, "n of 28").
+- The Tab notes of step 1 were replaced by the service tablet (below, task A1).
 - Placement: prototype stations are spawned at run time in the built rooms of that type (use their `TerminalSlot`
   markers, otherwise along a wall outside the keep-clear cross). Simple primitives with labels are fine. Do not
   hand-edit room prefabs; real props come later from the world tools.
@@ -139,14 +138,9 @@ One generic placeholder panel (title, one line of description, Solve and Fail bu
 `MinigameResult` contract as `PasswordApp`, so a real minigame can replace it without touching the clue code.
 Failure locks that station for 30 s.
 
-### Prototype notes overlay (temporary)
-
-`Tab` toggles a simple overlay: exfiltration %, clues found as plain sentences, remaining candidate nodes. It will be
-replaced by something diegetic later; keep it separate and easy to delete.
-
 ### Debug (F1, development only)
 
-Show the solution, set the seed, +10 % exfiltration, freeze the clock, solve the current placeholder.
+Show the solution (with the remaining candidates of `CandidateSet`), set the seed, +10 % exfiltration, freeze the clock, solve the current placeholder.
 
 ### Tests
 
@@ -171,6 +165,13 @@ message pool, audio, the technician.
   - **Status**: exfiltration %, throttle state, wrong disconnects.
   - **Chat**: the operator upstairs (see below).
   - **Link**: active while the tablet is connected to a rack's management port; the Breach minigame runs here.
+
+**Built (task A1): the tablet, Case and Status.** `Tab` raises and lowers it; `Esc` lowers it too. It lowers itself when
+the run ends and when the pause menu, a minigame panel or a document opens; `Tab` does nothing in the briefing and on the
+end screen. While it is up the thermometer is off as well (crouching still works). Case map: a click on an aisle cycles
+that aisle, a click on a node's label cycles both. The log groups the facts: "Trace: row 2", "Feeder B2: 152.3 A" (by
+node until the cables of C1), "Return line B2-N: 51.0 °C", "B2-N07: 47.1 °C · fans stopped, load low"; every rack
+looked at is listed, the game filters nothing. The clue pop-ups still word the clues as sentences.
 
 ## Operator chat and the AI
 
