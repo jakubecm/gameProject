@@ -79,7 +79,8 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsTrue(station.HasInspected);
             Assert.IsFalse(director.Panel.IsOpen, "looking inside does not connect");
             station.Act();
-            Assert.IsTrue(director.Panel.IsOpen, "the connection opens the placeholder Breach");
+            Assert.IsTrue(director.Tablet.Tablet.Link.IsConnected, "the connection plugs the tablet in; the Breach runs on it");
+            Assert.IsFalse(director.Panel.IsOpen);
             director.DebugSolvePlaceholder();
             Assert.AreEqual(RackStage.Connected, station.Stage);
             station.Act();
@@ -213,10 +214,13 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.AreEqual(InteractKey.Secondary, eyes.Focused.Key);
             Assert.IsNull(eyes.Companion, "a closed rack cannot be inspected");
 
+            // The door swings with the frame time: in a slow frame it is out of the view ray. Time stands still for the look.
+            Time.timeScale = 0f;
             rack.Door.SetOpen(true);
             Assert.IsTrue(station.enabled);
             yield return null;
             Assert.AreSame(station, eyes.Companion, "with the door open E works the rack while F works the door");
+            Time.timeScale = 1f;
             StringAssert.Contains("Inspect", station.Prompt);
 
             eyes.Companion.Interact(eyes);

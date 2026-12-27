@@ -112,7 +112,8 @@ namespace ColdShutdown.Runtime
             {
                 case RackStage.Idle:
                     if (IsLocked) return;
-                    Director.Panel.Open("breach", Director.Texts.breachTitle, Director.Texts.breachDescription, OnBreachResult);
+                    // The tablet is plugged into the rack's management port; the Breach minigame runs on it.
+                    Director.ConnectRack(id, OnBreachResult);
                     break;
                 case RackStage.Connected:
                     Stage = RackStage.NetworkCut;

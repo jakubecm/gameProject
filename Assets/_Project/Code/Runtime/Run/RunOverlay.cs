@@ -61,16 +61,35 @@ namespace ColdShutdown.Runtime
         private Image toastBox;
         private Text toastText;
         private float toastLeft;
+        private Text notice;
         private Action onBegin;
 
         public bool BriefingOpen => briefing != null && briefing.gameObject.activeSelf;
 
         public string CurrentToast => toastBox != null && toastBox.gameObject.activeSelf ? toastText.text : string.Empty;
 
+        /// <summary>The line in the lower right corner that stays while something waits (unread messages); empty text hides it.</summary>
+        public string Notice
+        {
+            get => notice != null && notice.gameObject.activeSelf ? notice.text : string.Empty;
+            set
+            {
+                if (notice == null) return;
+                bool any = !string.IsNullOrEmpty(value);
+                if (notice.gameObject.activeSelf != any) notice.gameObject.SetActive(any);
+                if (any && notice.text != value) notice.text = value;
+            }
+        }
+
         internal void Init(RunDirector owner)
         {
             director = owner;
             canvasRoot = RunUi.NewCanvas("Run Overlay Canvas", transform, RunUi.OverlayOrder);
+
+            var corner = new Vector2(1f, 0f);
+            notice = UiKit.Label(canvasRoot, "Notice", string.Empty, 30, UiKit.Accent, TextAnchor.LowerRight, FontStyle.Bold);
+            UiKit.Place(notice.rectTransform, corner, corner, new Vector2(-40f, 36f), new Vector2(900f, 44f));
+            notice.gameObject.SetActive(false);
 
             var top = new Vector2(0.5f, 1f);
             toastBox = UiKit.Box(canvasRoot, "Toast", new Color(0.025f, 0.04f, 0.055f, 0.88f));
@@ -139,6 +158,7 @@ namespace ColdShutdown.Runtime
         public void HideAll()
         {
             HideBriefing();
+            Notice = string.Empty;
             toastLeft = 0f;
             toastBox.gameObject.SetActive(false);
         }

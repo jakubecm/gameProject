@@ -20,6 +20,7 @@ namespace ColdShutdown.Runtime
     /// and nothing can be used with E or F (<see cref="Interactor.Blocked"/>). Everything on the tablet runs on real time. It may only
     /// be up while <c>usable</c> says so (which must not count the tablet's own pause); when that stops (the run ends, a pause menu, a
     /// minigame panel or a document opens) it lowers itself. Escape lowers it too.
+    /// The one exception to the pause: plugged into a rack (the Link program) the game runs on, see <see cref="Raise"/>.
     /// </summary>
     public class HeldTablet : MonoBehaviour
     {
@@ -51,6 +52,9 @@ namespace ColdShutdown.Runtime
 
         public ServiceTablet Tablet => tablet;
 
+        /// <summary>The tablet is being put away (by Tab, Escape or on its own): everything it took has just been given back.</summary>
+        public event Action Lowered;
+
         /// <summary>True in the frame Escape lowered the tablet, so nothing else acts on that key press.</summary>
         public bool ConsumedEscape => escapeFrame == Time.frameCount;
 
@@ -74,13 +78,16 @@ namespace ColdShutdown.Runtime
             else Raise();
         }
 
-        /// <summary>Takes the tablet up, if it may be.</summary>
-        public void Raise()
+        /// <summary>
+        /// Takes the tablet up, if it may be. <paramref name="pauseGame"/> false: the game runs on while it is up (a live session with a
+        /// rack), the player still stands still.
+        /// </summary>
+        public void Raise(bool pauseGame = true)
         {
             if (IsUp || tablet == null || (usable != null && !usable())) return;
 
             State = TabletState.Raising;
-            GamePause.Request(this);
+            if (pauseGame) GamePause.Request(this);
             if (input != null) input.HandsBusy = true;
             if (interactor != null) interactor.Blocked = true;
 
@@ -184,6 +191,7 @@ namespace ColdShutdown.Runtime
             {
                 Cursor.visible = true;
             }
+            Lowered?.Invoke();
         }
 
         // Over the screen the pointer is drawn on the tablet and the system's one is hidden; beside it the system's is shown.

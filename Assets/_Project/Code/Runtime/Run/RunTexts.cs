@@ -77,6 +77,14 @@ namespace ColdShutdown.Runtime
 
         public string tabletCaseTitle;
         public string tabletStatusTitle;
+        public string tabletChatTitle;
+        public string tabletLinkTitle;
+        public string chatEmpty;
+        public string chatUnread;
+        public string linkIdle;
+        public string linkConnected;
+        public string linkLive;
+        public string linkAccess;
         public string caseMapTitle;
         public string caseLogTitle;
         public string caseLegend;

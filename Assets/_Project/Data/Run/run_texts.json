@@ -1,7 +1,7 @@
 {
   "briefingTitle": "BRIEFING (DRAFT)",
   "briefingParagraphs": [
-    "02:13. The AI that runs this facility has gone rogue. It is copying its own model, terabytes of weights, out through the uplinks in the network room, hidden in customer traffic. When the copy reaches 100 %, it is gone.",
+    "00:35. The AI that runs this facility has gone rogue. It is copying its own model, terabytes of weights, out through the uplinks in the network room, hidden in customer traffic. When the copy reaches 100 %, it is gone.",
     "You cannot simply cut the power or the uplinks. The facility has automatic failover: if the hall loses power or the building loses its uplinks, the orchestrator moves every workload to the backup site, and the AI goes with it. One dead rack is a routine fault and triggers nothing.",
     "So someone has to find the one rack that runs the AI and pull it by hand. Read the rooms: every screen says everything is normal, because the AI controls the telemetry. Trust the machines you can touch.",
     "A wrong rack tells the AI you are close. The copy jumps ahead and speeds up. Choose carefully.",
@@ -76,6 +76,14 @@
 
   "tabletCaseTitle": "Case",
   "tabletStatusTitle": "Status",
+  "tabletChatTitle": "Chat",
+  "tabletLinkTitle": "Link",
+  "chatEmpty": "No messages yet.",
+  "chatUnread": "New messages on your tablet: {count}   [Tab]",
+  "linkIdle": "Not connected. Open a rack, look inside, then plug into its management port.",
+  "linkConnected": "Connected to {rack}",
+  "linkLive": "Live session: the clock keeps running. Tab or Esc pulls the cable.",
+  "linkAccess": "Access gained on {rack}. Cut its network, then its power.",
   "caseMapTitle": "SERVER HALL (north up)",
   "caseLogTitle": "RECORDED",
   "caseLegend": "Click an aisle to mark it: suspect (?), ruled out (X), unknown. Click a node to mark both. Tab puts the tablet away.",

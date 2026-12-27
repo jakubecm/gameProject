@@ -67,7 +67,7 @@ namespace ColdShutdown.Runtime
         private readonly bool canShutDown;
 
         /// <summary><paramref name="canShutDown"/> false: no Start menu (the service tablet is always on).</summary>
-        public Desktop(RectTransform root, DesktopTheme theme, bool startOn = true, float startMinutes = 2f * 60f + 13f, Texture wallpaperPicture = null,
+        public Desktop(RectTransform root, DesktopTheme theme, bool startOn = true, float startMinutes = ColdShutdown.Core.RunTuning.NightStartMinutes, Texture wallpaperPicture = null,
             bool canShutDown = true)
         {
             this.canShutDown = canShutDown;
@@ -248,7 +248,8 @@ namespace ColdShutdown.Runtime
                 return existing;
             }
 
-            var window = new DesktopWindow(this, app, windowLayer, taskLayer, theme, windows.Count);
+            // A computer cascades its windows; the tablet's lie on top of each other, so they never cover the icons or the taskbar.
+            var window = new DesktopWindow(this, app, windowLayer, taskLayer, theme, canShutDown ? windows.Count : 0);
             windows.Add(window);
             app.Build(window.Content, theme);
             Focus(window);
@@ -314,10 +315,10 @@ namespace ColdShutdown.Runtime
             foreach (var window in windows) window.App.Resumed();
         }
 
-        /// <summary>Keeps the clock and the boot going. Give it real time: it must run while the game is paused. The clock is the night shift's: it starts at 02:13.</summary>
+        /// <summary>Keeps the clock and the boot going. Give it real time: it must run while the game is paused. The clock is the night's (<see cref="NightClock"/>).</summary>
         public void Tick(float deltaTime)
         {
-            int minute = Mathf.FloorToInt(startMinutes + Time.realtimeSinceStartup / 60f) % (24 * 60);
+            int minute = Mathf.FloorToInt(startMinutes + NightClock.ElapsedSeconds / 60f) % (24 * 60);
             if (minute != shownMinute)
             {
                 shownMinute = minute;

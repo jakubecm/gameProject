@@ -215,6 +215,90 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsFalse(director.Tablet.IsUp, "Tab does nothing on the end screen");
         }
 
+        // The rogue rack, opened and looked inside: the next E connects.
+        private RackStation ReadyRack()
+        {
+            var rack = director.HallRacks[director.Case.RogueRack];
+            rack.Door.SetOpen(true);
+            var station = rack.GetComponent<RackStation>();
+            station.Act();
+            return station;
+        }
+
+        [UnityTest]
+        public IEnumerator PluggedIntoARack_TheClockRuns_TabUnplugs_AndSolvingOpensTheCuts()
+        {
+            yield return StartRun();
+            var station = ReadyRack();
+            var input = Object.FindAnyObjectByType<PlayerInputReader>();
+            var link = director.Tablet.Tablet.Link;
+
+            station.Act();
+            Assert.IsTrue(link.IsConnected);
+            Assert.IsTrue(director.Tablet.IsUp);
+            yield return Until(() => director.Tablet.State == TabletState.Raised, "the tablet to come up");
+            float time = director.State.ElapsedSeconds;
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.AreEqual(1f, Time.timeScale, "a live session does not pause");
+            Assert.Greater(director.State.ElapsedSeconds, time);
+            Assert.IsTrue(input.HandsBusy);
+
+            // Pulling the cable: no result, no lock.
+            yield return Tap(Key.Tab);
+            Assert.IsFalse(director.Tablet.IsUp);
+            Assert.IsFalse(link.IsConnected);
+            Assert.AreEqual(RackStage.Idle, station.Stage);
+            Assert.IsFalse(station.IsLocked);
+
+            // Again, and solve it with a click on the tablet.
+            station.Act();
+            yield return Until(() => director.Tablet.State == TabletState.Raised, "the tablet to come up");
+            yield return Click(director.Tablet.Tablet.Desktop.WindowOf(link).Content.Find("Solve"));
+            Assert.AreEqual(RackStage.Connected, station.Stage);
+            Assert.IsFalse(director.Tablet.IsUp, "the tablet goes down, the hands are needed for the cuts");
+        }
+
+        [UnityTest]
+        public IEnumerator ARefusedPort_LocksTheRack_AndTheRunCanEndWhilePluggedIn()
+        {
+            yield return StartRun();
+            var station = ReadyRack();
+            station.Act();
+            director.Tablet.Tablet.Link.Fail();
+            Assert.IsTrue(station.IsLocked);
+            Assert.AreEqual(RackStage.Idle, station.Stage);
+            Assert.IsFalse(director.Tablet.IsUp);
+
+            director.State.Tick(director.Case.Tuning.StationLockSeconds + 1f);
+            station.Act();
+            Assert.IsTrue(director.Tablet.Tablet.Link.IsConnected);
+            director.DebugAddExfiltration(1f);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(director.Tablet.IsUp);
+            Assert.IsFalse(director.Tablet.Tablet.Link.IsConnected);
+        }
+
+        [UnityTest]
+        public IEnumerator OperatorMessages_Arrive_AreAnnounced_AndAreReadOnTheTablet()
+        {
+            yield return StartRun();
+            director.State.Tick(60f);
+            director.Chat.Update();
+            yield return null;
+            yield return null;
+            Assert.Greater(director.Chat.Unread, 0);
+            StringAssert.Contains("Tab", director.Overlay.Notice);
+
+            yield return RaiseTablet();
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.IsTrue(director.Tablet.Tablet.Desktop.IsOpen(director.Tablet.Tablet.Chat), "unread messages bring the chat to the front");
+            Assert.AreEqual(0, director.Chat.Unread);
+            Assert.IsEmpty(director.Overlay.Notice);
+            StringAssert.Contains("Dispatch", ChatApp.BuildText(director, director.Chat));
+            StringAssert.Contains("00:3", ChatApp.BuildText(director, director.Chat));
+        }
+
         [UnityTest]
         public IEnumerator Tab_DoesNothingDuringTheBriefing()
         {

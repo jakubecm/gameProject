@@ -24,6 +24,8 @@ namespace ColdShutdown.Runtime
         [SerializeField] private TextAsset textsFile;
         [Tooltip("Prefabs/Props/ServiceTablet: the tablet the player carries.")]
         [SerializeField] private ServiceTablet tabletPrefab;
+        [Tooltip("Data/Run/operator_chat.json: the operator's messages.")]
+        [SerializeField] private TextAsset chatFile;
 
         private GameFlow gameFlow;
         private bool flowHooked;
@@ -31,6 +33,8 @@ namespace ColdShutdown.Runtime
         private RunOverlay overlay;
         private PlaceholderMinigamePanel panel;
         private HeldTablet tablet;
+        private ChatScript chatScript;
+        private OperatorChat chat;
         private IrThermometer thermometer;
         private RunCase runCase;
         private RunState state;
@@ -66,6 +70,11 @@ namespace ColdShutdown.Runtime
 
         /// <summary>The service tablet in the player's hands, or null before there is a player.</summary>
         public HeldTablet Tablet => tablet;
+
+        /// <summary>The operator's messages of the current run.</summary>
+        public OperatorChat Chat => chat;
+
+        public ChatScript ChatScript => chatScript;
 
         public LevelBuilder LevelBuilder => levelBuilder;
 
@@ -110,6 +119,7 @@ namespace ColdShutdown.Runtime
         private void Awake()
         {
             texts = RunTexts.Parse(textsFile != null ? textsFile.text : null) ?? new RunTexts();
+            chatScript = ChatScript.Parse(chatFile != null ? chatFile.text : null);
             overlay = new GameObject("Run Overlay").AddComponent<RunOverlay>();
             overlay.transform.SetParent(transform, false);
             overlay.Init(this);
@@ -129,16 +139,26 @@ namespace ColdShutdown.Runtime
         private void OnDisable()
         {
             if (levelBuilder != null) levelBuilder.LevelBuilt -= OnLevelBuilt;
+            NightClock.Source = null;
         }
 
         private void Update()
         {
             if (state != null) EnsureTablet();
+            ShowUnread();
             if (state == null || state.Phase != RunPhase.Playing || ClockFrozen) return;
 
             var flow = Flow;
             if (flow != null && flow.State != GameState.Playing) return;
             state.Tick(Time.deltaTime);
+            chat?.Update();
+        }
+
+        // A corner line while messages wait, unless the tablet is up anyway.
+        private void ShowUnread()
+        {
+            bool waiting = IsPlaying && chat != null && chat.Unread > 0 && !(tablet != null && tablet.IsUp);
+            overlay.Notice = waiting ? RunTexts.Fill(texts.chatUnread, "count", chat.Unread.ToString()) : string.Empty;
         }
 
         private GameFlow Flow
@@ -175,6 +195,7 @@ namespace ColdShutdown.Runtime
             feedersRead.Clear();
             state = null;
             runCase = null;
+            chat = null;
             if (builder.Layout == null) return;
 
             var plan = HallPlan.Create(builder.Layout);
@@ -192,6 +213,9 @@ namespace ColdShutdown.Runtime
             state.ClueFound += OnClueFound;
             state.WrongDisconnect += OnWrongDisconnect;
             state.RunEnded += OnStateEnded;
+            // After the director's own listeners, so a clue is logged before the operator answers it.
+            chat = new OperatorChat(state, chatScript.Rules);
+            NightClock.Source = () => state != null ? state.ElapsedSeconds : 0f;
 
             foreach (var pair in RackPlacement.ApplyCase(builder.GetComponentsInChildren<Rack>(), runCase, plan, builder.transform, LevelBuilder.RackSeed))
             {
@@ -226,6 +250,8 @@ namespace ColdShutdown.Runtime
 
             tablet = holder.AddComponent<HeldTablet>();
             tablet.Init(camera, model, player.GetComponentInChildren<PlayerInputReader>(true), player.GetComponentInChildren<Interactor>(true), () => PlayerCanAct);
+            // Putting the tablet away is pulling the cable.
+            tablet.Lowered += model.CloseLink;
         }
 
         private static int NewSeed() => (Environment.TickCount ^ Guid.NewGuid().GetHashCode()) & int.MaxValue;
@@ -268,6 +294,28 @@ namespace ColdShutdown.Runtime
         public bool Disconnect(RackId rack) => IsPlaying && state.Disconnect(rack);
 
         public bool Throttle() => IsPlaying && state.Throttle();
+
+        /// <summary>
+        /// Plugs the tablet into a rack's management port: it comes up with the Link program, the game is not paused, and the Breach runs
+        /// there. <paramref name="done"/> gets the result; unplugging (Tab, Escape) gives none. Returns false if the tablet cannot be taken up.
+        /// </summary>
+        public bool ConnectRack(RackId rack, Action<MinigameResult> done)
+        {
+            if (tablet == null || !PlayerCanAct) return false;
+
+            tablet.Raise(pauseGame: false);
+            if (!tablet.IsUp) return false;
+
+            tablet.Tablet.OpenLink(rack.ToString(), result =>
+            {
+                tablet.Lower();
+                if (result.Success) overlay.Toast(RunTexts.Fill(texts.linkAccess, "rack", rack.ToString()), 6f);
+                else chat?.LinkFailed(rack);
+                done?.Invoke(result);
+            });
+            chat?.LinkOpened(rack);
+            return true;
+        }
 
         /// <summary>
         /// The clamp meter on a node's feeder: the reading in amperes. Reading both high feeders gives the power clue.
@@ -409,9 +457,14 @@ namespace ColdShutdown.Runtime
             if (IsPlaying) state.AddExfiltration(amount);
         }
 
-        /// <summary>Solves the placeholder minigame that is open, if any. Returns false when none is open.</summary>
+        /// <summary>Solves the placeholder minigame that is open (the panel's or the tablet's Link), if any. Returns false when none is open.</summary>
         public bool DebugSolvePlaceholder()
         {
+            if (tablet != null && tablet.Tablet.Link.IsConnected)
+            {
+                tablet.Tablet.Link.Solve();
+                return true;
+            }
             if (!panel.IsOpen) return false;
             panel.Solve();
             return true;

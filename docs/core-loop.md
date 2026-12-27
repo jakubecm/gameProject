@@ -61,7 +61,7 @@ intersect in exactly one node, the rogue node.
 | Break room PC (Office) | Knowledge Base articles (procedures, how to tell rogue / relay / decoy, the failover rule, codes such as the workshop cage code). **Security app**: log in as the missing technician. His password can be found in the building (e.g. his dog's name on a photo plus a year from his calendar); the Password minigame is the slower fallback. Behind the login: the door log (aisles sealed, i.e. exclusions), his last messages (where he went) and his access to the aisle doors (locked until then) | Exclusions, a hint, aisle access |
 | Workshop (replaces one StorageRoom) | The technician's bench and locker; the tools are in a cage with a keypad (code from the Knowledge Base, new each run) | IR thermometer, clamp meter; lore |
 | Security (SecurityOffice) | **Footage** minigame: scrub recordings, find the loop the AI hid, or the technician entering an aisle. Lockers (later) | Aisle, by another route |
-| Hall | Sweep with the **IR thermometer** (hold `T` / right mouse), open the 2-3 hot racks (`F`), inspect them (`E`: fans and load), connect the tablet to the management port: **Breach** runs on the tablet, then hold to cut network and power | The rack; win |
+| Hall | Sweep with the **IR thermometer** (hold `T` / right mouse), open the 2-3 hot racks (`F`), inspect them (`E`: fans and load), connect the tablet to the management port: **Breach** runs on the tablet (the clock keeps running), then hold to cut network and power | The rack; win |
 
 **The player does the deduction.** The game records facts in raw form (tablet, Case app); it does not cross out
 candidates by itself. `CandidateSet` stays for the tests, the case generator's invariants and the F1 debug view.
@@ -112,7 +112,7 @@ one at a time, through the same result contract.
   button; the front temperature of the hall rack under the crosshair, a normal rack temperature for the security
   office's racks, the room temperature (`RunTuning.RoomTemperature`) for anything else; a rack held in view is written to
   the tablet's log). `E` on a rack works only with its door open (`F` opens it): the first `E` is Inspect (fans and load,
-  also written to the tablet's log, never the temperature), after that `E` Connect to management port -> placeholder Breach ->
+  also written to the tablet's log, never the temperature), after that `E` Connect to management port -> the tablet's Link app with the placeholder Breach ->
   hold `E` 3 s "Cut network", then hold 5 s "Cut power". Closed racks offer nothing on `E`.
   Rogue rack -> Won. Any other rack -> `WrongDisconnect` and a terminal-style message from the AI.
 - Network room (MeetMeRoom): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
@@ -155,8 +155,9 @@ message pool, audio, the technician.
 ## Service tablet (replaces the Tab notes)
 
 - A held item the player carries from the start. A key raises and lowers it. While raised: the mouse drives a pointer on
-  the tablet screen, **the game is paused** (clock and world stand still, so the player can think; this holds for every
-  app, the chat included), the player cannot move or look, E/F are off.
+  the tablet screen, **the game is paused** (clock and world stand still, so the player can think; Case, Status and
+  Chat alike), the player cannot move or look, E/F are off. **The one exception is a live session with a rack (Link):
+  the clock keeps running while the tablet is plugged in.**
 - Built on the existing terminal app framework (`Desktop` / `ITerminalApp`, `UiFactory`, `DesktopTheme`) on a world-space
   canvas on the tablet model, not a new UI system.
 - Apps:
@@ -174,6 +175,16 @@ the end screen use too, so letting go of the tablet never unfreezes them. Case m
 that aisle, a click on a node's label cycles both. The log groups the facts: "Trace: row 2", "Feeder B2: 152.3 A" (by
 node until the cables of C1), "Return line B2-N: 51.0 °C", "B2-N07: 47.1 °C · fans stopped, load low"; every rack
 looked at is listed, the game filters nothing. The clue pop-ups still word the clues as sentences.
+
+**Built (task A2): Chat and Link.** Chat: the operator ("Dispatch") and system lines from `Data/Run/operator_chat.json`,
+each arriving once per run on its trigger (start, seconds played, copy progress, clue found, n-th wrong disconnect,
+throttle, port linked, port refused), optionally some seconds of play later; timestamps are the night's time. A corner
+line announces unread messages; raising the tablet then shows the Chat. Link: after the look inside an open rack, `E`
+plugs the tablet in: it comes up without pausing, the Breach placeholder (SOLVE / FAIL) runs on it, Tab or Esc pulls
+the cable (no result, no lock), SOLVE puts the tablet away and offers the cuts, FAIL locks the rack for 30 s. Spoofed
+messages, glitches and the reveal are task D2 (the data already knows the sender "spoof").
+
+The night begins at **00:35** (`RunTuning.NightStartMinutes`); the clocks on the screens run with the time played.
 
 ## Operator chat and the AI
 

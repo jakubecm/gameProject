@@ -1,0 +1,27 @@
+{
+  "operatorName": "Dispatch",
+  "systemName": "System",
+  "messages": [
+    { "id": "start_hello", "from": "operator", "trigger": "start", "after": 8, "text": "Dispatch here. I am not able to tell you exactly which node is the rogue one, but I can give you tips where to look. I would start with the conference room, maybe there are some clues there." },
+    { "id": "start_screens", "from": "operator", "trigger": "start", "after": 25, "text": "It seems the AI has overtaken our telemetry data. Trust only what you measure." },
+
+    { "id": "time_network", "from": "operator", "trigger": "time", "at": 150, "text": "Try checking the network room.  There is a brutal outgoing stream right now, if you trace where it comes from, you might find the source or at least narrow the search." },
+    { "id": "time_failover", "from": "operator", "trigger": "time", "at": 360, "text": "Remember, we need to find the one rogue rack and kill it. Cut the hall's power or the uplinks and failover takes it to the backup datacenter with everything else." },
+
+    { "id": "clue_row", "from": "operator", "trigger": "clue", "key": "row", "after": 4, "text": "Row {row}. Good! Seems you're getting closer. If you haven't been there, the power room should help narrow it." },
+    { "id": "clue_power", "from": "operator", "trigger": "clue", "key": "power", "after": 4, "text": "{first} and {second} are pulling hard. One of them may only be carrying traffic.. but which one?" },
+    { "id": "clue_aisle", "from": "operator", "trigger": "clue", "key": "aisle", "after": 4, "text": "Hmm.. two warm aisles. Hold them against what else you have, then go and look." },
+
+    { "id": "copy_25", "from": "operator", "trigger": "exfiltration", "at": 0.25, "text": "Outbound traffic says a quarter of the model is gone." },
+    { "id": "copy_50", "from": "operator", "trigger": "exfiltration", "at": 0.5, "text": "Half. If you have a rack in mind, now would be a good time to go kill it, bud." },
+    { "id": "copy_75", "from": "operator", "trigger": "exfiltration", "at": 0.75, "text": "Three quarters. We are running out of time, hurry it up!" },
+
+    { "id": "wrong_1", "from": "operator", "trigger": "wrong_disconnect", "at": 1, "after": 5, "text": "{rack} was clean.. it noticed we're coming after it. The upload just sped up. Be sure before the next one." },
+    { "id": "wrong_2", "from": "operator", "trigger": "wrong_disconnect", "at": 2, "after": 5, "text": "Another clean one. Fuck. You can't trip again or we're cooked." },
+
+    { "id": "throttle", "from": "operator", "trigger": "throttle", "after": 3, "text": "The uplink is choked for a bit. Use the time. Gather your thoughts." },
+
+    { "id": "link_opened", "from": "system", "trigger": "link_opened", "text": "Management port of {rack} linked. Session running." },
+    { "id": "link_failed", "from": "operator", "trigger": "link_failed", "after": 4, "text": "The port locked you out. It should open again in half a minute." }
+  ]
+}

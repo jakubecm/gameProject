@@ -57,6 +57,10 @@ namespace ColdShutdown.Tests.EditMode.Run
             StringAssert.Contains("{temperature}", texts.thermometerRack);
             StringAssert.Contains("{temperature}", texts.thermometerOtherRack);
             StringAssert.Contains("{temperature}", texts.thermometerRoom);
+            StringAssert.Contains("{count}", texts.chatUnread);
+            StringAssert.Contains("{rack}", texts.linkConnected);
+            StringAssert.Contains("{rack}", texts.linkAccess);
+            StringAssert.StartsWith("00:35", texts.briefingParagraphs[0], "the night begins at the time the screens show");
             StringAssert.Contains("{row}", texts.logTrace);
             StringAssert.Contains("{amps}", texts.logFeeder);
             StringAssert.Contains("{aisle}", texts.logReturnLine);

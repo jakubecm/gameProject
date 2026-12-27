@@ -91,6 +91,19 @@ namespace ColdShutdown.Tests.EditMode.Terminals
         }
 
         [Test]
+        public void PluggedIn_TheTabletIsUp_ButTheGameRunsOn()
+        {
+            int lowered = 0;
+            held.Lowered += () => lowered++;
+            held.Raise(pauseGame: false);
+            Assert.IsTrue(held.IsUp);
+            Assert.IsTrue(input.HandsBusy, "the player stands still");
+            Assert.IsFalse(GamePause.IsPaused, "a live session does not pause");
+            held.Lower();
+            Assert.AreEqual(1, lowered);
+        }
+
+        [Test]
         public void Lowering_LeavesAPauseSomethingElseHolds()
         {
             var menu = new object();

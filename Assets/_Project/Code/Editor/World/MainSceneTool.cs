@@ -108,6 +108,9 @@ namespace ColdShutdown.Editor
         /// <summary>Path of the run's texts (briefing, readouts, station labels, AI messages, end screen).</summary>
         public const string RunTextsPath = "Assets/_Project/Data/Run/run_texts.json";
 
+        /// <summary>Path of the operator's chat script.</summary>
+        public const string ChatScriptPath = "Assets/_Project/Data/Run/operator_chat.json";
+
         /// <summary>
         /// The scene's <see cref="RunDirector"/> (created when missing, so an older Main gets the core loop too) pointed at the level builder
         /// and the texts file. <paramref name="scene"/> is the scene to look in, or null for the open new scene.
@@ -136,6 +139,9 @@ namespace ColdShutdown.Editor
             serialized.FindProperty("levelBuilder").objectReferenceValue = builder;
             serialized.FindProperty("textsFile").objectReferenceValue = texts;
             serialized.FindProperty("tabletPrefab").objectReferenceValue = tablet;
+            var chatScript = AssetDatabase.LoadAssetAtPath<TextAsset>(ChatScriptPath);
+            if (chatScript == null) Debug.LogError($"{ChatScriptPath} not found: the operator stays silent.");
+            serialized.FindProperty("chatFile").objectReferenceValue = chatScript;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return director;
         }
