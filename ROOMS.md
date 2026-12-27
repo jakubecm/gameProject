@@ -200,7 +200,9 @@ switch sit in the middle of the west wall of the crossing.
 - Free aisle between yellow lines at x ±1.4 from the door to the back wall; nothing in it, the door pockets or the
   extinguisher corner. No pipe crosses the room: runs along the walls at 2.62 m (flow) and 2.40 m (return) or rise
   from floor/ceiling.
-- `CoolingMeterPanel` on the back wall (6 large dial thermometers, pipes into the exchangers' end faces; clue).
+- `CoolingMeterPanel` on the back wall (6 large dial thermometers, pipes into the exchangers' end faces). The panel lies: the needles stand in the normal range and
+  the run puts an "all readings nominal" plate above it. The truth is the return-line board the run builds on the door wall
+  (12 dials, one per aisle; see `docs/core-loop.md`).
 - `HeatExchanger` (east) and `HeatExchangerMirrored` (west) at the back of the side walls (z -1.55).
 - East (pump side): 2 `CirculationPump` (x 2.4, z -3.4 / -4.2, motors to the aisle) with discharge ball valves and
   `PipeThermometer` thermometers, flow and return headers along the wall to the exchanger, blue clamps.

@@ -12,7 +12,9 @@ namespace ColdShutdown.Editor
         /// a large dial thermometer (three times life size, so the reading can be read in the game) on a brass stem. They bend under
         /// nested lanes, three left and three right, run along the back wall and turn into the end faces of the two heat exchangers
         /// (the exchangers' centres stand at x = +-2.33 m, their end faces at z = -0.55 m): every pipe ends in an exchanger. The needles
-        /// are only a look. A wall prop.
+        /// stand still in the normal range of the return lines (<see cref="RunTuning.NormalReturnLineTemperature"/> on the scale of
+        /// <see cref="RunTuning.ReturnLineGaugeScale"/>): this panel is the lying display of the cooling plant. The run adds the plate
+        /// "all readings nominal" above it (<c>StationSpawner</c>); the truth is on the return-line board. A wall prop.
         /// </summary>
         [Model(Prop.CoolingMeterPanel)]
         private static void BuildCoolingMeterPanel(Transform root)
@@ -27,7 +29,11 @@ namespace ColdShutdown.Editor
             float[] x = { -0.95f, -0.57f, -0.19f, 0.19f, 0.57f, 0.95f };
             float[] lane = { 1.50f, 1.65f, 1.80f, 1.80f, 1.65f, 1.50f };
             float[] into = { -2.55f, -2.35f, -2.15f, 2.15f, 2.35f, 2.55f };
-            float[] readings = { 0.26f, 0.31f, 0.28f, 0.37f, 0.33f, 0.42f };
+            // Temperatures in the normal band, turned into needle positions on the scale the return-line board uses, so the lie looks like the truth.
+            var tuning = new RunTuning();
+            float[] celsius = { 28.5f, 31f, 29.5f, 33.5f, 30.5f, 34.5f };
+            float[] readings = new float[celsius.Length];
+            for (int i = 0; i < celsius.Length; i++) readings[i] = tuning.ReturnLineGaugeScale.Normalize(celsius[i]);
             var dials = new DialMeshes();
             var strap = new MeshBuilder();
             var screws = new MeshBuilder();

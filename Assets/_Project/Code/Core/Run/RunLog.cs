@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+
+namespace ColdShutdown.Core
+{
+    /// <summary>What the player has measured or read so far in one run: the cooling plant's return lines, the feeders and the racks. The notes show it.</summary>
+    public sealed class RunLog
+    {
+        private readonly List<(AisleId Aisle, float Celsius)> returnLines = new List<(AisleId, float)>();
+        private readonly List<(HallNode Node, float Amps)> feeders = new List<(HallNode, float)>();
+        private readonly List<RackObservation> racks = new List<RackObservation>();
+
+        /// <summary>The return lines as the player read them (all of them at once), in the order of the hall; empty until the board was read.</summary>
+        public IReadOnlyList<(AisleId Aisle, float Celsius)> ReturnLines => returnLines;
+
+        public bool HasReadReturnLines => returnLines.Count > 0;
+
+        /// <summary>The feeder currents read so far, in the order they were read; reading a feeder again replaces its value.</summary>
+        public IReadOnlyList<(HallNode Node, float Amps)> Feeders => feeders;
+
+        /// <summary>Every rack the player measured or inspected, in the order of the first observation.</summary>
+        public IReadOnlyList<RackObservation> Racks => racks;
+
+        /// <summary>Raised when something was added or changed.</summary>
+        public event Action Changed;
+
+        /// <summary>The one reading of the whole board; reading it again replaces the readings.</summary>
+        public void RecordReturnLines(IEnumerable<(AisleId Aisle, float Celsius)> readings)
+        {
+            if (readings == null) throw new ArgumentNullException(nameof(readings));
+            returnLines.Clear();
+            returnLines.AddRange(readings);
+            Changed?.Invoke();
+        }
+
+        public void RecordFeeder(HallNode node, float amps)
+        {
+            int index = feeders.FindIndex(entry => entry.Node == node);
+            if (index >= 0) feeders[index] = (node, amps);
+            else feeders.Add((node, amps));
+            Changed?.Invoke();
+        }
+
+        /// <summary>The thermometer's reading of a rack's front.</summary>
+        public void RecordTemperature(RackId rack, float celsius)
+        {
+            Observe(rack).Temperature = celsius;
+            Changed?.Invoke();
+        }
+
+        /// <summary>What the player saw inside the open rack.</summary>
+        public void RecordInspection(RackId rack, RackFans fans, RackLoad load)
+        {
+            var observation = Observe(rack);
+            observation.Fans = fans;
+            observation.Load = load;
+            Changed?.Invoke();
+        }
+
+        public RackObservation FindRack(RackId rack) => racks.Find(entry => entry.Id == rack);
+
+        private RackObservation Observe(RackId rack)
+        {
+            var found = FindRack(rack);
+            if (found != null) return found;
+            found = new RackObservation(rack);
+            racks.Add(found);
+            return found;
+        }
+    }
+
+    /// <summary>What is known about one rack: the temperature of its front (thermometer) and, with the door open, its fans and load.</summary>
+    public sealed class RackObservation
+    {
+        public RackObservation(RackId id)
+        {
+            Id = id;
+        }
+
+        public RackId Id { get; }
+
+        public float? Temperature { get; internal set; }
+
+        public RackFans? Fans { get; internal set; }
+
+        public RackLoad? Load { get; internal set; }
+    }
+}

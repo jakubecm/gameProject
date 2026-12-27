@@ -38,12 +38,31 @@ namespace ColdShutdown.Editor
             var player = SandboxSceneTool.CreatePlayer();
             var builder = WorldTool.CreateLevelBuilder(player.transform, true);
             WorldTool.CreateDebugMenu(builder);
-            WireGameFlow(builder, null);
+            var director = WireRunDirector(builder, null);
+            WireGameFlow(builder, null, director);
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
             RegisterBuildScenes();
             Debug.Log($"Main scene saved to {ScenePath}. Press Play: the main menu comes first, PLAY puts you in the lift. Escape pauses, F1 opens the debug menu.");
+        }
+
+        /// <summary>
+        /// Brings an existing Main up to date without rebuilding the world: the level builder, the game flow and the run director are wired to the
+        /// current assets (the run director is created when Main has none) and the scene is saved.
+        /// </summary>
+        [MenuItem("Tools/Cold Shutdown/Update Main Scene")]
+        public static void UpdateMainSceneMenu()
+        {
+            if (!File.Exists(ScenePath))
+            {
+                Debug.LogError($"{ScenePath} not found. Run Tools/Cold Shutdown/Create Main Scene first.");
+                return;
+            }
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            UpdateMainScene();
+            Debug.Log("Main scene updated: level builder, game flow and run director wired.");
         }
 
         /// <summary>Points the level builder of the existing Main scene at the current assets and saves it (nothing else changes).</summary>
@@ -56,7 +75,8 @@ namespace ColdShutdown.Editor
                 foreach (var builder in root.GetComponentsInChildren<LevelBuilder>(true))
                 {
                     WorldTool.WireLevelBuilder(builder, builder.Player, true);
-                    WireGameFlow(builder, scene);
+                    var director = WireRunDirector(builder, scene);
+                    WireGameFlow(builder, scene, director);
                 }
             }
             EditorSceneManager.SaveScene(scene);
@@ -66,7 +86,7 @@ namespace ColdShutdown.Editor
         /// The scene's <see cref="GameFlow"/> (created when missing, so an older Main gets the menus too) pointed at the level builder and the
         /// level builder. <paramref name="scene"/> is the scene to look in, or null for the open new scene.
         /// </summary>
-        internal static void WireGameFlow(LevelBuilder builder, Scene? scene)
+        internal static void WireGameFlow(LevelBuilder builder, Scene? scene, RunDirector director = null)
         {
             GameFlow flow = null;
             if (scene.HasValue)
@@ -81,7 +101,38 @@ namespace ColdShutdown.Editor
 
             var serialized = new SerializedObject(flow);
             serialized.FindProperty("levelBuilder").objectReferenceValue = builder;
+            if (director != null) serialized.FindProperty("runDirector").objectReferenceValue = director;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Path of the run's texts (briefing, readouts, station labels, AI messages, end screen).</summary>
+        public const string RunTextsPath = "Assets/_Project/Data/Run/run_texts.json";
+
+        /// <summary>
+        /// The scene's <see cref="RunDirector"/> (created when missing, so an older Main gets the core loop too) pointed at the level builder
+        /// and the texts file. <paramref name="scene"/> is the scene to look in, or null for the open new scene.
+        /// </summary>
+        internal static RunDirector WireRunDirector(LevelBuilder builder, Scene? scene)
+        {
+            RunDirector director = null;
+            if (scene.HasValue)
+            {
+                foreach (var root in scene.Value.GetRootGameObjects())
+                {
+                    director = root.GetComponentInChildren<RunDirector>(true);
+                    if (director != null) break;
+                }
+            }
+            if (director == null) director = new GameObject("Run Director").AddComponent<RunDirector>();
+
+            var texts = AssetDatabase.LoadAssetAtPath<TextAsset>(RunTextsPath);
+            if (texts == null) Debug.LogError($"{RunTextsPath} not found: the run has no texts.");
+
+            var serialized = new SerializedObject(director);
+            serialized.FindProperty("levelBuilder").objectReferenceValue = builder;
+            serialized.FindProperty("textsFile").objectReferenceValue = texts;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return director;
         }
 
         /// <summary>

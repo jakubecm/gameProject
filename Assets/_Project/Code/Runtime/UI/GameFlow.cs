@@ -1,4 +1,5 @@
 using System;
+using ColdShutdown.Core;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,6 +17,8 @@ namespace ColdShutdown.Runtime
         Playing,
         /// <summary>Escape: the game is frozen behind the pause screen (or the settings page opened from it).</summary>
         Paused,
+        /// <summary>The run is over: the end screen is up over the frozen game.</summary>
+        Ended,
     }
 
     /// <summary>
@@ -26,6 +29,8 @@ namespace ColdShutdown.Runtime
     public class GameFlow : MonoBehaviour
     {
         [SerializeField] private LevelBuilder levelBuilder;
+        [Tooltip("The core loop's run (Main only). Optional: without it the game has no run and no end screen.")]
+        [SerializeField] private RunDirector runDirector;
         [Tooltip("Skip the menu and start playing at once (for testing).")]
         [SerializeField] private bool startPlaying;
 
@@ -33,6 +38,7 @@ namespace ColdShutdown.Runtime
         private MainMenuScreen mainMenu;
         private PauseScreen pause;
         private SettingsScreen settings;
+        private EndScreen endScreen;
         private Image fader;
         private MenuCameraRig menuCamera;
         private Camera playerCamera;
@@ -61,11 +67,14 @@ namespace ColdShutdown.Runtime
         {
             // Not in Awake: the player's own scripts have to be set up first.
             SetPlayerActive(false);
+            if (runDirector == null) runDirector = FindAnyObjectByType<RunDirector>();
+            if (runDirector != null) runDirector.RunEnded += OnRunEnded;
             StartCoroutine(Boot());
         }
 
         private void OnDisable()
         {
+            if (runDirector != null) runDirector.RunEnded -= OnRunEnded;
             Time.timeScale = 1f;
             AudioListener.pause = false;
         }
@@ -95,6 +104,7 @@ namespace ColdShutdown.Runtime
             mainMenu = UiScreen.Create<MainMenuScreen>(canvas.transform);
             settings = UiScreen.Create<SettingsScreen>(canvas.transform);
             pause = UiScreen.Create<PauseScreen>(canvas.transform);
+            endScreen = UiScreen.Create<EndScreen>(canvas.transform);
             fader = UiKit.Box(canvas.transform, "Fader", Color.black);
             UiKit.Stretch(fader.rectTransform);
 
@@ -105,6 +115,8 @@ namespace ColdShutdown.Runtime
             pause.SettingsClicked += () => OpenSettings(pause);
             pause.ExitClicked += QuitGame;
             settings.BackClicked += CloseSettings;
+            endScreen.PlayAgainClicked += () => { if (!busy) StartCoroutine(PlayAgain()); };
+            endScreen.MainMenuClicked += () => { if (!busy) StartCoroutine(ReturnToMainMenu()); };
         }
 
         private void FindPlayer()
@@ -238,6 +250,51 @@ namespace ColdShutdown.Runtime
             (settingsReturn ?? mainMenu).Show();
         }
 
+        // ---------------------------------------------------------------- the end of a run
+
+        private void OnRunEnded(RunSummary summary)
+        {
+            // The world stays on screen, frozen, behind the end screen; the player stands still and the mouse is free.
+            SetState(GameState.Ended);
+            Time.timeScale = 0f;
+            if (input != null) input.InputEnabled = false;
+            if (interactor != null) interactor.enabled = false;
+            if (prompt != null) prompt.SetVisible(false);
+            SetCursorLocked(false);
+            endScreen.Present(summary, runDirector.Texts);
+        }
+
+        private IEnumerator PlayAgain()
+        {
+            busy = true;
+            yield return FadeTo(1f, 0.6f);
+            endScreen.HideNow();
+            Time.timeScale = 1f;
+            runDirector.RequestNewRun();
+            yield return null;
+            SetPlayerActive(true);
+            SetState(GameState.Playing); // the run's briefing opens on this
+            for (int i = 0; i < 5; i++) yield return null;
+            yield return FadeTo(0f, 0.9f);
+            busy = false;
+        }
+
+        private IEnumerator ReturnToMainMenu()
+        {
+            busy = true;
+            yield return FadeTo(1f, 0.6f);
+            endScreen.HideNow();
+            Time.timeScale = 1f;
+            runDirector.RequestNewRun();
+            // As at the first start: the level has finished its frame, then the flying camera is set up on it.
+            yield return null;
+            menuCamera.Configure(levelBuilder);
+            SetPlayerActive(false);
+            ShowMainMenu();
+            yield return FadeTo(0f, 0.8f);
+            busy = false;
+        }
+
         private void Pause()
         {
             SetState(GameState.Paused);
@@ -280,6 +337,8 @@ namespace ColdShutdown.Runtime
             }
 
             if (!BackPressed() || busy) return;
+            // A panel of the run (briefing, minigame) uses Escape itself.
+            if (State == GameState.Playing && runDirector != null && runDirector.ConsumesEscape) return;
 
             switch (State)
             {

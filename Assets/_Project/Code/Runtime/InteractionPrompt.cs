@@ -47,6 +47,18 @@ namespace ColdShutdown.Runtime
             interactor.HoldProgressChanged -= ShowProgress;
         }
 
+        // A prompt can change while it is looked at (a station's lock counts down, a rack's door opens): the text follows.
+        private void Update()
+        {
+            var target = interactor.Focused;
+            if (target == null) return;
+
+            string text = PromptText(target);
+            if (label.text != text) label.text = text;
+            bool hold = target.HoldDuration > 0f;
+            if (barRoot.activeSelf != hold) barRoot.SetActive(hold);
+        }
+
         /// <summary>The prompt of an object can change when it is used (a rack door: open / close).</summary>
         private void Refresh(IInteractable used) => ShowFocus(interactor.Focused);
 
@@ -59,8 +71,22 @@ namespace ColdShutdown.Runtime
 
             if (!hasTarget) return;
 
+            label.text = PromptText(target);
+        }
+
+        // The key hint and prompt of what is looked at; a second line for what the other key does on the same thing (inspect a rack at its door).
+        private string PromptText(IInteractable target)
+        {
+            string text = Line(target);
+            var other = interactor.Companion;
+            if (other != null && !string.IsNullOrEmpty(other.Prompt)) text += "\n" + Line(other);
+            return text;
+        }
+
+        private string Line(IInteractable target)
+        {
             string key = $"[{interactor.KeyLabelFor(target)}]";
-            label.text = string.IsNullOrEmpty(target.Prompt) ? key : $"{key} {target.Prompt}";
+            return string.IsNullOrEmpty(target.Prompt) ? key : $"{key} {target.Prompt}";
         }
 
         private void ShowProgress(float progress)
@@ -90,10 +116,10 @@ namespace ColdShutdown.Runtime
             label = labelObject.GetComponent<Text>();
             label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             label.fontSize = 28;
-            label.alignment = TextAnchor.MiddleCenter;
+            label.alignment = TextAnchor.UpperCenter;
             label.color = Color.white;
             label.raycastTarget = false;
-            Place(label.rectTransform, new Vector2(0f, -60f), new Vector2(800f, 44f));
+            Place(label.rectTransform, new Vector2(0f, -82f), new Vector2(1000f, 88f));
 
             var bar = CreateImage("HoldBar", canvasObject.transform, new Color(0f, 0f, 0f, 0.6f));
             Place(bar.rectTransform, new Vector2(0f, -100f), new Vector2(240f, 10f));

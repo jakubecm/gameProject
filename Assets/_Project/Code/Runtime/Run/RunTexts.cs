@@ -1,0 +1,146 @@
+using System;
+using UnityEngine;
+
+namespace ColdShutdown.Runtime
+{
+    /// <summary>
+    /// Every player-facing text of a run (briefing, readouts, station labels, AI messages, notes, end screen), read from
+    /// <c>Data/Run/run_texts.json</c>. The field names are the JSON keys. A text may contain <c>{name}</c> placeholders;
+    /// <see cref="Fill"/> replaces them.
+    /// </summary>
+    [Serializable]
+    public sealed class RunTexts
+    {
+        public string briefingTitle;
+        public string[] briefingParagraphs;
+        public string briefingButton;
+        public string runStartedHint;
+
+        public string rackInspectPrompt;
+        public string rackConnectPrompt;
+        public string rackCutNetworkPrompt;
+        public string rackCutPowerPrompt;
+        public string rackNetworkCutMessage;
+        public string readoutTemplate;
+        public string fansRunning;
+        public string fansStopped;
+        public string fansLoud;
+        public string loadMixed;
+        public string loadNetworkOnly;
+        public string loadLow;
+        public string loadFull;
+        public string[] wrongDisconnectMessages;
+        public string stationLockedPrompt;
+        public string minigameClose;
+        public string minigameSolve;
+        public string minigameFail;
+        public string minigamePlaceholderNote;
+        public string breachTitle;
+        public string breachDescription;
+        public string breachLockedMessage;
+
+        public string traceLabel;
+        public string tracePrompt;
+        public string traceTitle;
+        public string traceDescription;
+        public string traceDoneLabel;
+        public string traceDonePrompt;
+        public string traceLockedMessage;
+        public string hallRowClue;
+        public string powerClue;
+        public string aisleClue;
+        public string returnBoardLabel;
+        public string returnBoardPrompt;
+        public string returnBoardReadPrompt;
+        public string coolingPanelTitle;
+        public string coolingPanelStatus;
+
+        public string thermometerRack;
+        public string thermometerOtherRack;
+        public string thermometerRoom;
+
+        public string uplinkLabel;
+        public string uplinkLine;
+        public string throttleLabel;
+        public string throttlePrompt;
+        public string throttleReady;
+        public string throttleActive;
+        public string throttleCooldown;
+        public string throttleMessage;
+
+        public string feederLabel;
+        public string feederPrompt;
+        public string feederReading;
+        public string panelTitle;
+        public string panelAllNominal;
+        public string panelRow;
+
+        public string notesTitle;
+        public string notesExfiltration;
+        public string notesNoClues;
+        public string notesCandidates;
+        public string notesAisles;
+        public string notesAislesMany;
+        public string notesAisle;
+        public string notesReturnLines;
+        public string notesFeeders;
+        public string notesRacksAisle;
+        public string notesRacksAll;
+        public string notesRackLine;
+        public string notesRackTemperature;
+        public string notesRackInspection;
+        public string notesNoRacks;
+        public string notesWrong;
+        public string notesClose;
+
+        public string endWonTitle;
+        public string endLostTitle;
+        public string endTime;
+        public string endExfiltration;
+        public string endWrongDisconnects;
+        public string endSeed;
+        public string endPlayAgain;
+        public string endMainMenu;
+
+        /// <summary>Reads the texts; returns null (and logs why) if the file is missing or not valid.</summary>
+        public static RunTexts Parse(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                Debug.LogError("RunTexts: the texts file is empty or missing.");
+                return null;
+            }
+            try
+            {
+                return JsonUtility.FromJson<RunTexts>(json);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("RunTexts: the texts file is not valid JSON: " + exception.Message);
+                return null;
+            }
+        }
+
+        /// <summary>Replaces <c>{key}</c> in <paramref name="template"/> by the value after it: <c>Fill(t, "rack", "A1-N02")</c>.</summary>
+        public static string Fill(string template, params string[] keyValues)
+        {
+            if (string.IsNullOrEmpty(template)) return string.Empty;
+
+            string text = template;
+            for (int i = 0; i + 1 < keyValues.Length; i += 2)
+            {
+                text = text.Replace("{" + keyValues[i] + "}", keyValues[i + 1]);
+            }
+            return text;
+        }
+
+        public string FansText(ColdShutdown.Core.RackFans fans) =>
+            fans == ColdShutdown.Core.RackFans.Stopped ? fansStopped : fans == ColdShutdown.Core.RackFans.Loud ? fansLoud : fansRunning;
+
+        public string LoadText(ColdShutdown.Core.RackLoad load) =>
+            load == ColdShutdown.Core.RackLoad.NetworkOnly ? loadNetworkOnly
+            : load == ColdShutdown.Core.RackLoad.Low ? loadLow
+            : load == ColdShutdown.Core.RackLoad.FullAccelerators ? loadFull
+            : loadMixed;
+    }
+}

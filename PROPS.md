@@ -151,7 +151,7 @@ Not props: the cable trays (`InfrastructureModels.CableTray`, `CableTrayBend`, `
 | `BufferTank` [Cooling] | Ø0.7 x 2.2 on three legs, aluminium clad, green bands, two top nozzles | cooling plant |
 | `AirHandler` [Cooling] | CRAH unit with duct to the ceiling and a damper, controller with LCD (set and return temperature) on the service hatch | cooling plant |
 | `ExpansionVessel` [Cooling] | Ø0.44 x 1.1 white vessel on three legs, blue cap, yellow sticker, side nozzle | cooling plant |
-| `CoolingMeterPanel` [Cooling] | 6 narrow pipes from the floor with 3x life-size dial thermometers (`T_ThermometerDial`), into the exchangers' end faces; clue display | cooling plant back wall |
+| `CoolingMeterPanel` [Cooling] | 6 narrow pipes from the floor with 3x life-size dial thermometers (`T_ThermometerDial`), into the exchangers' end faces; the lying display of the plant: needles in the normal return-line range (`RunTuning`), the run adds an "all readings nominal" plate | cooling plant back wall |
 
 LCD pictures are quads showing cells of `T_DeviceDisplays.png` (generated, 2 x 4 cells, `DeviceDisplay`), one per machine, set by `ControlPanelMeshes.Add` and sunk into the control plate. Stickers and plates are quads 3 mm off the surface showing cells of `T_PlantLabels.png` (4 x 4 English atlas: plant
 labels, transformer plate, switchgear tag, UPS tag; material `PlantLabels`).

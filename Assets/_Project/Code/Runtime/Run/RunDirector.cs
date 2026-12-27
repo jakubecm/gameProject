@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ColdShutdown.Core;
+using UnityEngine;
+
+namespace ColdShutdown.Runtime
+{
+    /// <summary>
+    /// Runs one run of the core loop (docs/core-loop.md) in <c>Main</c>. After <see cref="LevelBuilder.LevelBuilt"/> it makes the case from a
+    /// seed (<see cref="RunCase"/>), lets the case decide which hall racks open, spawns the prototype stations in the network room and the
+    /// power room, shows the briefing, and ticks the <see cref="RunState"/> while the game is being played. Stations and racks talk to it;
+    /// <see cref="GameFlow"/> listens to <see cref="RunEnded"/> for the end screen.
+    ///
+    /// Every new run is a rebuilt level (the same code as the debug menu's "Rebuild the level"), so racks, stations and the player start fresh.
+    /// </summary>
+    public class RunDirector : MonoBehaviour
+    {
+        /// <summary>Seconds a message stays on the screen.</summary>
+        private const float ClueToastSeconds = 9f;
+
+        [SerializeField] private LevelBuilder levelBuilder;
+        [Tooltip("Data/Run/run_texts.json")]
+        [SerializeField] private TextAsset textsFile;
+
+        private GameFlow gameFlow;
+        private bool flowHooked;
+        private RunTexts texts;
+        private RunOverlay overlay;
+        private PlaceholderMinigamePanel panel;
+        private NotesOverlay notes;
+        private IrThermometer thermometer;
+        private RunCase runCase;
+        private RunState state;
+        private int? pendingSeed;
+        private int uiDepth;
+        private int escapeFrame = -1;
+        private readonly HashSet<HallNode> feedersRead = new HashSet<HallNode>();
+        private readonly Dictionary<RackId, Rack> hallRacks = new Dictionary<RackId, Rack>();
+        private readonly Dictionary<Rack, RackId> rackIds = new Dictionary<Rack, RackId>();
+
+        private PlayerInputReader input;
+        private Interactor interactor;
+        private InteractionPrompt prompt;
+
+        /// <summary>The texts of the run (never null; a missing file logs an error and gives empty texts).</summary>
+        public RunTexts Texts => texts;
+
+        /// <summary>The current run, or null until a level has been built (or if the map has no usable hall).</summary>
+        public RunState State => state;
+
+        public RunCase Case => runCase;
+
+        public bool IsPlaying => state != null && state.Phase == RunPhase.Playing;
+
+        /// <summary>The run's own clock (seconds played; stands still in the briefing, in pauses and when frozen). Stations use it for their locks.</summary>
+        public float Now => state != null ? state.ElapsedSeconds : 0f;
+
+        public RunOverlay Overlay => overlay;
+
+        public PlaceholderMinigamePanel Panel => panel;
+
+        public IrThermometer Thermometer => thermometer;
+
+        public NotesOverlay Notes => notes;
+
+        public LevelBuilder LevelBuilder => levelBuilder;
+
+        public IReadOnlyDictionary<RackId, Rack> HallRacks => hallRacks;
+
+        /// <summary>The id of a hall rack; false for a rack that is not in the hall (the security office's).</summary>
+        public bool TryGetRackId(Rack rack, out RackId id)
+        {
+            id = default;
+            return rack != null && rackIds.TryGetValue(rack, out id);
+        }
+
+        /// <summary>The player can act in the world: the run is being played, no panel of the run is open and the input is not taken by a terminal.</summary>
+        public bool PlayerCanAct
+        {
+            get
+            {
+                if (!IsPlaying || uiDepth > 0 || Time.timeScale <= 0f) return false;
+                var flow = Flow;
+                if (flow != null && flow.State != GameState.Playing) return false;
+                if (input == null) input = FindAnyObjectByType<PlayerInputReader>();
+                return input == null || input.InputEnabled;
+            }
+        }
+
+        /// <summary>Debug: the clock does not advance.</summary>
+        public bool ClockFrozen { get; set; }
+
+        /// <summary>True while a panel of the run is open, and in the frame it closed: <see cref="GameFlow"/> then leaves Escape alone.</summary>
+        public bool ConsumesEscape => uiDepth > 0 || escapeFrame == Time.frameCount;
+
+        /// <summary>A new run was prepared (a level was built): the briefing is next.</summary>
+        public event Action<RunState> RunPrepared;
+
+        public event Action<RunSummary> RunEnded;
+
+        private void Awake()
+        {
+            texts = RunTexts.Parse(textsFile != null ? textsFile.text : null) ?? new RunTexts();
+            overlay = new GameObject("Run Overlay").AddComponent<RunOverlay>();
+            overlay.transform.SetParent(transform, false);
+            overlay.Init(this);
+            panel = new GameObject("Minigame Panel").AddComponent<PlaceholderMinigamePanel>();
+            panel.transform.SetParent(transform, false);
+            panel.Init(this);
+            notes = new GameObject("Notes Overlay").AddComponent<NotesOverlay>();
+            notes.transform.SetParent(transform, false);
+            notes.Init(this);
+            thermometer = new GameObject("IR Thermometer").AddComponent<IrThermometer>();
+            thermometer.transform.SetParent(transform, false);
+            thermometer.Init(this);
+        }
+
+        private void OnEnable()
+        {
+            if (levelBuilder != null) levelBuilder.LevelBuilt += OnLevelBuilt;
+        }
+
+        private void OnDisable()
+        {
+            if (levelBuilder != null) levelBuilder.LevelBuilt -= OnLevelBuilt;
+        }
+
+        private void Update()
+        {
+            if (state == null || state.Phase != RunPhase.Playing || ClockFrozen) return;
+
+            var flow = Flow;
+            if (flow != null && flow.State != GameState.Playing) return;
+            state.Tick(Time.deltaTime);
+        }
+
+        private GameFlow Flow
+        {
+            get
+            {
+                if (gameFlow == null) gameFlow = FindAnyObjectByType<GameFlow>();
+                if (gameFlow != null && !flowHooked)
+                {
+                    flowHooked = true;
+                    gameFlow.StateChanged += OnFlowStateChanged;
+                }
+                return gameFlow;
+            }
+        }
+
+        private void OnFlowStateChanged(GameState flowState)
+        {
+            if (flowState == GameState.Playing) TryShowBriefing();
+        }
+
+        // ---------------------------------------------------------------- a new run
+
+        private void OnLevelBuilt(LevelBuilder builder)
+        {
+            ResetUi();
+            hallRacks.Clear();
+            rackIds.Clear();
+            feedersRead.Clear();
+            state = null;
+            runCase = null;
+            if (builder.Layout == null) return;
+
+            var plan = HallPlan.Create(builder.Layout);
+            var nodes = HallNode.FromPlan(plan);
+            if (nodes.Select(node => node.Row).Distinct().Count() < 2)
+            {
+                Debug.LogError("RunDirector: the map needs a hall with at least two rows of nodes to make a case.", this);
+                return;
+            }
+
+            int seed = pendingSeed ?? NewSeed();
+            pendingSeed = null;
+            runCase = RunCase.Create(nodes, seed);
+            state = new RunState(runCase);
+            state.ClueFound += OnClueFound;
+            state.WrongDisconnect += OnWrongDisconnect;
+            state.RunEnded += OnStateEnded;
+
+            foreach (var pair in RackPlacement.ApplyCase(builder.GetComponentsInChildren<Rack>(), runCase, plan, builder.transform, LevelBuilder.RackSeed))
+            {
+                hallRacks[pair.Key] = pair.Value;
+                rackIds[pair.Value] = pair.Key;
+                var station = pair.Value.GetComponent<RackStation>() ?? pair.Value.gameObject.AddComponent<RackStation>();
+                station.Init(this, pair.Key, pair.Value);
+            }
+            StationSpawner.Spawn(this, builder);
+
+            RunPrepared?.Invoke(state);
+            TryShowBriefing();
+        }
+
+        private static int NewSeed() => (Environment.TickCount ^ Guid.NewGuid().GetHashCode()) & int.MaxValue;
+
+        /// <summary>Starts a new run: rebuilds the level (the player is back in the lift) with a random seed, or <paramref name="seed"/>.</summary>
+        public bool RequestNewRun(int? seed = null)
+        {
+            if (levelBuilder == null) return false;
+            pendingSeed = seed;
+            return levelBuilder.Build();
+        }
+
+        private void TryShowBriefing()
+        {
+            if (state == null || state.Phase != RunPhase.Briefing || overlay.BriefingOpen) return;
+
+            var flow = Flow;
+            if (flow != null && flow.State != GameState.Playing) return;
+
+            PushUi();
+            overlay.ShowBriefing(texts, OnBeginPressed);
+        }
+
+        private void OnBeginPressed()
+        {
+            overlay.HideBriefing();
+            PopUi();
+            if (state == null || state.Phase != RunPhase.Briefing) return;
+
+            state.Begin();
+            overlay.Toast(texts.runStartedHint, 6f);
+        }
+
+        // ---------------------------------------------------------------- what stations and racks call
+
+        /// <summary>A clue was found. Returns false if the run is not being played or the player had this clue already.</summary>
+        public bool ReportClue(IClue clue) => IsPlaying && state.ReportClue(clue);
+
+        /// <summary>A rack was disconnected. Returns true when it was the rogue rack (the run is won).</summary>
+        public bool Disconnect(RackId rack) => IsPlaying && state.Disconnect(rack);
+
+        public bool Throttle() => IsPlaying && state.Throttle();
+
+        /// <summary>
+        /// The clamp meter on a node's feeder: the reading in amperes. Reading both high feeders gives the power clue.
+        /// </summary>
+        public float ReadFeeder(HallNode node)
+        {
+            float amps = runCase.GetFeederAmps(node);
+            feedersRead.Add(node);
+            state.Log.RecordFeeder(node, amps);
+            if (feedersRead.Contains(runCase.RogueNode) && feedersRead.Contains(runCase.RelayNode)) ReportClue(runCase.CreatePowerClue());
+            return amps;
+        }
+
+        public bool HasReadFeeder(HallNode node) => feedersRead.Contains(node);
+
+        /// <summary>
+        /// The return-line board: reads all twelve return lines into the notes and gives the aisle clue (the two aisles that run hot).
+        /// Returns the clue, also when the player had it already.
+        /// </summary>
+        public AisleClue ReadReturnLines()
+        {
+            state.Log.RecordReturnLines(runCase.Aisles.Select(aisle => (aisle, runCase.GetReturnLineTemperature(aisle))));
+            var clue = runCase.CreateAisleClue();
+            ReportClue(clue);
+            return clue;
+        }
+
+        /// <summary>The player looked inside an open rack (fans and load).</summary>
+        public void NoteInspection(RackId rack)
+        {
+            if (state == null) return;
+            var reading = runCase.GetReading(rack);
+            state.Log.RecordInspection(rack, reading.Fans, reading.Load);
+        }
+
+        /// <summary>The IR thermometer was held on a hall rack long enough to read it: the front temperature goes to the notes.</summary>
+        public void NoteTemperature(RackId rack, float celsius)
+        {
+            if (state != null) state.Log.RecordTemperature(rack, celsius);
+        }
+
+        /// <summary>The sentence a clue is shown as, from the texts file.</summary>
+        public string ClueSentence(IClue clue)
+        {
+            switch (clue)
+            {
+                case HallRowClue row:
+                    return RunTexts.Fill(texts.hallRowClue, "row", row.Row.ToString());
+                case PowerClue power:
+                    return RunTexts.Fill(texts.powerClue, "first", power.First.Code, "second", power.Second.Code);
+                case AisleClue aisle:
+                    return RunTexts.Fill(texts.aisleClue, "first", aisle.First.Code, "second", aisle.Second.Code);
+                default:
+                    return clue.Key;
+            }
+        }
+
+        private void OnClueFound(IClue clue) => overlay.Toast(ClueSentence(clue), ClueToastSeconds);
+
+        private void OnWrongDisconnect(RackId rack)
+        {
+            var messages = texts.wrongDisconnectMessages;
+            if (messages == null || messages.Length == 0) return;
+            string message = messages[UnityEngine.Random.Range(0, messages.Length)];
+            overlay.Toast(RunTexts.Fill(message, "rack", rack.ToString()), 8f);
+        }
+
+        private void OnStateEnded(RunSummary summary)
+        {
+            ResetUi();
+            RunEnded?.Invoke(summary);
+        }
+
+        // ---------------------------------------------------------------- panels that take the mouse (briefing, minigames)
+
+        /// <summary>A panel of the run opened: the player stands still, the cursor is free. Pair with <see cref="PopUi"/>.</summary>
+        public void PushUi()
+        {
+            if (uiDepth++ == 0) ApplyUi(true);
+        }
+
+        public void PopUi()
+        {
+            if (uiDepth == 0) return;
+            if (--uiDepth == 0)
+            {
+                escapeFrame = Time.frameCount;
+                ApplyUi(false);
+            }
+        }
+
+        // The run ended or a new one starts: nothing of the old panels stays.
+        private void ResetUi()
+        {
+            panel.CloseSilently();
+            overlay.HideAll();
+            notes.Hide();
+            uiDepth = 0;
+        }
+
+        private void ApplyUi(bool blocked)
+        {
+            if (input == null) input = FindAnyObjectByType<PlayerInputReader>();
+            if (interactor == null) interactor = FindAnyObjectByType<Interactor>();
+            if (prompt == null) prompt = FindAnyObjectByType<InteractionPrompt>();
+
+            // Giving everything back only while the game is being played: menus and the end screen own the input then.
+            var flow = Flow;
+            if (!blocked && flow != null && flow.State != GameState.Playing) return;
+
+            if (input != null) input.InputEnabled = !blocked;
+            if (interactor != null) interactor.enabled = !blocked;
+            if (prompt != null) prompt.SetVisible(!blocked);
+            Cursor.lockState = blocked ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = blocked;
+        }
+
+        // ---------------------------------------------------------------- debug (F1)
+
+        /// <summary>The whole solution as text, for the debug menu.</summary>
+        public string SolutionText()
+        {
+            if (runCase == null) return "No run.";
+            string decoys = string.Join(", ", runCase.Decoys.Select(rack => rack.ToString()));
+            return $"Seed {runCase.Seed}\nRogue rack: {runCase.RogueRack}\nRelay node: {runCase.RelayNode} (hot aisle {runCase.RelayAisle})\n" +
+                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}";
+        }
+
+        public void DebugAddExfiltration(float amount)
+        {
+            if (IsPlaying) state.AddExfiltration(amount);
+        }
+
+        /// <summary>Solves the placeholder minigame that is open, if any. Returns false when none is open.</summary>
+        public bool DebugSolvePlaceholder()
+        {
+            if (!panel.IsOpen) return false;
+            panel.Solve();
+            return true;
+        }
+    }
+}
