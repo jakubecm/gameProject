@@ -51,17 +51,20 @@ The map never changes; the case does. From the seed (System.Random only):
 **Invariant (test it over 1000 seeds):** the hall row from the network clue and the node pair from the power clue
 intersect in exactly one node, the rogue node.
 
-## Clue sources (full design; the prototype builds only the first three)
+## Clue sources (target design; built so far: network, power and cooling as prototype stations, hall)
 
 | Room | What the player does | Clue |
 | --- | --- | --- |
-| Network (MeetMeRoom) | **Trace** minigame: follow the outgoing stream back through the switches. Also: throttle the uplink (slows the copy for a while; cooldown) | Hall row of the rogue node |
-| Power (PowerRoom) | Clamp meter on each node's feeder. The panel display says all nominal (the lie) | Two nodes with high draw: rogue + relay, in random order, same band (they can't be ranked) |
-| Hall | Point the **IR thermometer** at racks (hold `T` / right mouse), open the 2-3 hot ones (`F` on the door) and inspect them (`E`: fans and load). **Breach** minigame on the management port uploads the kill program, then hold to cut network and power | The rack; win |
-| Cooling (CoolingPlant) | **Return-line board** by the aisle: twelve dials (`AnalogGauge`), one per aisle; `E` reads the whole board into the notes. The old six-dial panel on the back wall lies (needles normal, plate "all readings nominal") | `AisleClue`: the two hot aisles (rogue aisle + relay aisle, same band, random order) |
-| Break room PC (Office) | Knowledge Base articles (how to tell rogue / relay / decoy, the failover rule, codes). Security app: **Password** login as the missing technician | Exclusions (door log: aisles sealed), codes, aisle access |
-| Storage (StorageRoom) | Locked cage, code from the Knowledge Base | Tools: clamp meter, thermal camera |
-| Security (SecurityOffice) | **Footage** minigame: scrub recordings, find the loop the AI hid, or the technician entering an aisle. Lockers: his badge and notes | Aisle, by another route; badge |
+| Network (MeetMeRoom) | On the room's **notebook** (the existing prop): the uplink status (exfiltration %) and the **Trace** minigame (follow the outgoing stream back through the switches). **Throttle** is a gamble on the patch panel of the switch rack: pull the right cable and the copy slows for 60 s; pull a wrong one and a customer link drops, the AI notices and the copy speeds up | Hall row of the rogue node |
+| Power (PowerRoom) | The feeder cabinet's cables are **not labelled by node**; the wiring diagram (random order each run) is on the cabinet door. Put the **clamp meter** (a tool the player must find) on a cable and hold until the reading settles (2-3 s, the needle swings). The tablet logs "Cable 4: 412 A"; the player maps cables to nodes with the diagram. The panel display says all nominal (the lie) | Two high cables, i.e. rogue node + relay node (same band, can't be ranked) |
+| Cooling (CoolingPlant) | The **existing gauge panel** gets 12 dials (two rows of six), one per aisle return line, showing live values; hot needles creep up as the copy progresses. The digital controller display next to it lies | Two hot aisles (rogue aisle + relay aisle) |
+| Break room PC (Office) | Knowledge Base articles (procedures, how to tell rogue / relay / decoy, the failover rule, codes such as the workshop cage code). **Security app**: log in as the missing technician. His password can be found in the building (e.g. his dog's name on a photo plus a year from his calendar); the Password minigame is the slower fallback. Behind the login: the door log (aisles sealed, i.e. exclusions), his last messages (where he went) and his access to the aisle doors (locked until then) | Exclusions, a hint, aisle access |
+| Workshop (replaces one StorageRoom) | The technician's bench and locker; the tools are in a cage with a keypad (code from the Knowledge Base, new each run) | IR thermometer, clamp meter; lore |
+| Security (SecurityOffice) | **Footage** minigame: scrub recordings, find the loop the AI hid, or the technician entering an aisle. Lockers (later) | Aisle, by another route |
+| Hall | Sweep with the **IR thermometer** (hold `T` / right mouse), open the 2-3 hot racks (`F`), inspect them (`E`: fans and load), connect the tablet to the management port: **Breach** runs on the tablet, then hold to cut network and power | The rack; win |
+
+**The player does the deduction.** The game records facts in raw form (tablet, Case app); it does not cross out
+candidates by itself. `CandidateSet` stays for the tests, the case generator's invariants and the F1 debug view.
 
 What the player sees at a rack (prototype readout, later physical cues):
 
@@ -155,14 +158,77 @@ cooldown, wrong-disconnect stacking, end at 100 %); state transitions. Keep Runt
 Real minigames (Trace, Breach, Footage), break-room PC clues, storage, security office, thermal camera, AI
 message pool, audio, the technician.
 
-## Later steps (one branch each)
+## Service tablet (replaces the Tab notes)
 
-2. Real **Trace** minigame replaces the placeholder in the network room.
-3. Real **Breach** minigame replaces the placeholder at the rack.
-4. Clamp meter as a tool the player must find (storage cage + code from the Knowledge Base).
-5. Cooling plant return lines -> `AisleClue` (done, with the IR thermometer and the rack inspection change: branch `feature/core-loop`).
-6. Break-room PC: Security app (Password as the technician) -> door log exclusions + aisle access; Knowledge Base articles.
-7. Security office: **Footage** minigame + lockers.
-8. Thermal camera.
-9. AI messages, more randomness (codes, looped camera, tool locations, modifiers).
-10. The technician (chaser).
+- A held item the player carries from the start. A key raises and lowers it. While raised: the mouse drives a pointer on
+  the tablet screen, looking around is locked, WASD still walks at crouch speed, the clock keeps running, E/F are off.
+- Built on the existing terminal app framework (`Desktop` / `ITerminalApp`, `UiFactory`, `DesktopTheme`) on a world-space
+  canvas on the tablet model, not a new UI system.
+- Apps:
+  - **Case**: a map of the hall (the nodes from `HallPlan`, each with its N and S aisle) that the player marks by hand
+    (unknown / suspect / ruled out), and the facts log in raw form ("Row 2", "Cable 4: 412 A", "Return line B2-N 51 °C",
+    rack readouts) from `RunLog`.
+  - **Status**: exfiltration %, throttle state, wrong disconnects.
+  - **Chat**: the operator upstairs (see below).
+  - **Link**: active while the tablet is connected to a rack's management port; the Breach minigame runs here.
+
+## Operator chat and the AI
+
+- Text only, no voice. The operator ("Dispatch", upstairs) writes short, plain messages, one or two lines, never corny.
+- Messages are data (JSON): each has a trigger (run event, exfiltration threshold, clue found, time), a sender (operator,
+  spoofed operator, system) and a text with placeholders.
+- Arc of a run: early the operator helps (follow-ups to the briefing, procedures). Around 40 % the connection becomes
+  unstable (glitches). Then the AI **impersonates the operator**: messages that send the player to a wrong node or rack,
+  or claim the copy has stopped. Every spoofed message can be disproved by a physical check. Late, the real operator
+  writes: "I didn't send that." The rule "screens lie, physics doesn't" now covers people too.
+
+## Room changes
+
+- Three conference rooms become one: the break room (coffee machine and the PC).
+- Two storage rooms become one storage room and the **Workshop** (technician's bench, locker, tool cage).
+- New: **Fire suppression control** (inert gas for the hall; for now atmosphere and lore, later the AI's weapon against
+  the player and the manual lockout) and **UPS / battery room** next to the power room (atmosphere; optional second
+  power clue).
+
+## Build phases (after step 1; one branch per numbered task)
+
+Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermometer, rack inspection) are built on
+`feature/core-loop`. Then:
+
+**Phase A - Service tablet**
+- A1: tablet prop and held-item raise/lower; Case and Status apps; the Tab notes overlay removed.
+- A2: Chat app with the operator script (data-driven triggers); Link app: connect the tablet to a rack's management port,
+  the placeholder Breach moves onto the tablet.
+
+**Phase B - Tools, workshop, coffee**
+- B1: item system (pick up, hold, switch: tablet always; IR thermometer and clamp meter must be found) with tool props;
+  the thermometer only works while held.
+- B2: Workshop room (one StorageRoom cell becomes a new room type with its template; ROOMS.md / PROPS.md) with the tool
+  cage and keypad; the code is new each run and appears in a Knowledge Base article.
+- B3: coffee gives a stamina buff (e.g. +60 % capacity and faster recovery for 3 minutes); a subtle stamina bar shown only
+  while sprinting or recovering; brewing takes real time from the run.
+
+**Phase C - Active rooms and the real minigames**
+- C1: power room: feeder cabinet with unlabelled cables, per-run wiring diagram on its door, clamp meter hold-to-settle,
+  raw readings in the Case log; the spawned feeder kiosks and panel are removed.
+- C2: network room: the existing notebook hosts the uplink status and Trace; throttle becomes the patch-panel gamble on the
+  switch rack; the spawned kiosks are removed.
+- C3: cooling plant: the existing gauge panel gets 12 live dials (two rows) and a lying controller display; the spawned
+  return-line board is removed.
+- C4: security account: the technician's login (password findable in the world, Password minigame as fallback), door
+  log exclusions, his last messages, aisle doors locked until his access is granted.
+- C5: real **Trace** minigame (replaces the placeholder).
+- C6: real **Breach** minigame (replaces the placeholder).
+
+**Phase D - Atmosphere and the AI**
+- D1: sound pass through the mixer: ambience per room, the hall, the rogue rack's loud fans, power hum, tablet
+  notifications, a tension layer that rises with the exfiltration, an alarm near 100 %.
+- D2: the AI in the chat (glitches, spoofed operator, the reveal) and in the building (cameras turn to follow the player, a
+  networked door locks for a while, tablet glitches). Room lights still never flicker.
+
+**Phase E - Map**: the room changes above (WorldMap.asset, room templates, ROOMS.md).
+
+**Phase F - The technician** (the chaser).
+
+After every task: play two or three full runs, time them (Normal should take 15-20 minutes) and write down what was boring
+or confusing; each note becomes the next task.
