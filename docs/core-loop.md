@@ -61,7 +61,7 @@ intersect in exactly one node, the rogue node.
 | Break room PC (Office) | Knowledge Base articles (procedures, how to tell rogue / relay / decoy, the failover rule, codes such as the workshop cage code). **Security app**: log in as the missing technician. His password can be found in the building (e.g. his dog's name on a photo plus a year from his calendar); the Password minigame is the slower fallback. Behind the login: the door log (aisles sealed, i.e. exclusions), his last messages (where he went) and his access to the aisle doors (locked until then) | Exclusions, a hint, aisle access |
 | Workshop (replaces one StorageRoom) | The technician's bench and locker; the tools are in a cage with a keypad (code from the Knowledge Base, new each run) | IR thermometer, clamp meter; lore |
 | Security (SecurityOffice) | **Footage** minigame: scrub recordings, find the loop the AI hid, or the technician entering an aisle. Lockers (later) | Aisle, by another route |
-| Hall | Sweep with the **IR thermometer** (hold `T` / right mouse), open the 2-3 hot racks (`F`), inspect them (`E`: fans and load), connect the tablet to the management port: **Breach** runs on the tablet, then hold to cut network and power | The rack; win |
+| Hall | Sweep with the **IR thermometer** (hold `T` / right mouse), open the 2-3 hot racks (`F`), inspect them (`E`: fans and load), connect the tablet to the management port: **Breach** runs on the tablet (the clock keeps running), then hold to cut network and power | The rack; win |
 
 **The player does the deduction.** The game records facts in raw form (tablet, Case app); it does not cross out
 candidates by itself. `CandidateSet` stays for the tests, the case generator's invariants and the F1 debug view.
@@ -95,7 +95,7 @@ one at a time, through the same result contract.
   aisles, racks) that clues narrow; it can tell when one node and when one aisle is left. Row + power + aisle leave exactly
   the rogue aisle (tested over 1000 seeds); because the relay node is always in another row, row + aisle is already
   enough, power + aisle alone leaves two aisles. `RunLog` (pure): the return-line readings, feeder currents and racks
-  looked at (thermometer temperature, fans, load); the notes show it.
+  looked at (thermometer temperature, fans, load) and the trace's hall row; the tablet shows it.
 - `ExfiltrationClock`: progress 0-1, base duration 16 min (Normal), rate multiplier, `Throttle()` (x0.5 for 60 s,
   120 s cooldown), `WrongDisconnect()` (+8 % now, rate x1.25, stacks). Pure: advanced by `Tick(deltaSeconds)`.
 - `RunState`: Briefing -> Playing -> Won / Lost, elapsed time, clues found, wrong disconnects, seed. C# events:
@@ -111,8 +111,8 @@ one at a time, through the same result contract.
 - Racks: a rack's **temperature comes only from the IR thermometer** (`IrThermometer`: hold `T` or the right mouse
   button; the front temperature of the hall rack under the crosshair, a normal rack temperature for the security
   office's racks, the room temperature (`RunTuning.RoomTemperature`) for anything else; a rack held in view is written to
-  the notes). `E` on a rack works only with its door open (`F` opens it): the first `E` is Inspect (fans and load,
-  also written to the notes, never the temperature), after that `E` Connect to management port -> placeholder Breach ->
+  the tablet's log). `E` on a rack works only with its door open (`F` opens it): the first `E` is Inspect (fans and load,
+  also written to the tablet's log, never the temperature), after that `E` Connect to management port -> the tablet's Link app with the placeholder Breach ->
   hold `E` 3 s "Cut network", then hold 5 s "Cut power". Closed racks offer nothing on `E`.
   Rogue rack -> Won. Any other rack -> `WrongDisconnect` and a terminal-style message from the AI.
 - Network room (MeetMeRoom): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
@@ -121,10 +121,9 @@ one at a time, through the same result contract.
   amperes; a **panel display** showing every feeder as nominal. Reading both high feeders gives `PowerClue`.
 - Cooling plant (CoolingPlant): the **return-line board** (`ReturnLineBoard`, 12 `AnalogGauge` dials, north aisles on the top
   row, one column per node; the needles show the real values, normal band 26-36 °C, hot 46-56 °C on a 20-60 °C scale)
-  and the lying panel plate. One `E` reads the whole board: all twelve readings go to the notes and the player gets
+  and the lying panel plate. One `E` reads the whole board: all twelve readings go to the tablet's log and the player gets
   `AisleClue` (both hot aisles, in random order). The thermometer starts with the player for now (later: storage).
-- Notes (Tab): possible nodes and aisles (listed when four or fewer), the return-line and feeder readings, and the racks
-  looked at (once the aisle is known only that aisle's, "n of 28").
+- The Tab notes of step 1 were replaced by the service tablet (below, task A1).
 - Placement: prototype stations are spawned at run time in the built rooms of that type (use their `TerminalSlot`
   markers, otherwise along a wall outside the keep-clear cross). Simple primitives with labels are fine. Do not
   hand-edit room prefabs; real props come later from the world tools.
@@ -139,14 +138,9 @@ One generic placeholder panel (title, one line of description, Solve and Fail bu
 `MinigameResult` contract as `PasswordApp`, so a real minigame can replace it without touching the clue code.
 Failure locks that station for 30 s.
 
-### Prototype notes overlay (temporary)
-
-`Tab` toggles a simple overlay: exfiltration %, clues found as plain sentences, remaining candidate nodes. It will be
-replaced by something diegetic later; keep it separate and easy to delete.
-
 ### Debug (F1, development only)
 
-Show the solution, set the seed, +10 % exfiltration, freeze the clock, solve the current placeholder.
+Show the solution (with the remaining candidates of `CandidateSet`), set the seed, +10 % exfiltration, freeze the clock, solve the current placeholder.
 
 ### Tests
 
@@ -161,7 +155,9 @@ message pool, audio, the technician.
 ## Service tablet (replaces the Tab notes)
 
 - A held item the player carries from the start. A key raises and lowers it. While raised: the mouse drives a pointer on
-  the tablet screen, looking around is locked, WASD still walks at crouch speed, the clock keeps running, E/F are off.
+  the tablet screen, **the game is paused** (clock and world stand still, so the player can think; Case, Status and
+  Chat alike), the player cannot move or look, E/F are off. **The one exception is a live session with a rack (Link):
+  the clock keeps running while the tablet is plugged in.**
 - Built on the existing terminal app framework (`Desktop` / `ITerminalApp`, `UiFactory`, `DesktopTheme`) on a world-space
   canvas on the tablet model, not a new UI system.
 - Apps:
@@ -172,15 +168,60 @@ message pool, audio, the technician.
   - **Chat**: the operator upstairs (see below).
   - **Link**: active while the tablet is connected to a rack's management port; the Breach minigame runs here.
 
+**Built (task A1): the tablet, Case and Status.** `Tab` raises and lowers it; `Esc` lowers it too. It lowers itself when
+the run ends and when the pause menu, a minigame panel or a document opens; `Tab` does nothing in the briefing and on the
+end screen. While it is up the thermometer is off as well. The pause goes through `GamePause`, which the pause menu and
+the end screen use too, so letting go of the tablet never unfreezes them. Case map: a click on an aisle cycles
+that aisle, a click on a node's label cycles both. The log groups the facts: "Trace: row 2", "Feeder B2: 152.3 A" (by
+node until the cables of C1), "Return line B2-N: 51.0 °C", "B2-N07: 47.1 °C · fans stopped, load low"; every rack
+looked at is listed, the game filters nothing. The clue pop-ups still word the clues as sentences.
+
+**Built (task A2): Chat and Link.** Link: after the look inside an open rack, `E` plugs the tablet in: it comes up without
+pausing, the Breach placeholder (SOLVE / FAIL) runs on it, Tab or Esc pulls the cable (no result, no lock), SOLVE puts
+the tablet away and offers the cuts, FAIL locks the rack for 30 s. The Chat of A2 was replaced in A3 (below).
+
+The night begins at **00:35** (`RunTuning.NightStartMinutes`); the clocks on the screens run at twice the time played (one
+minute on the clock every 30 s, `RunTuning.SecondsPerNightMinute`). Only the clocks: the copy and every other timer count
+real seconds.
+
 ## Operator chat and the AI
 
-- Text only, no voice. The operator ("Dispatch", upstairs) writes short, plain messages, one or two lines, never corny.
-- Messages are data (JSON): each has a trigger (run event, exfiltration threshold, clue found, time), a sender (operator,
-  spoofed operator, system) and a text with placeholders.
+- Text only, no voice. The operator ("Dispatch", upstairs) is a person on a bad night shift: dry, tired, a bit funny,
+  never corny. One or two lines a message, with a few exceptions.
+- **Dispatch only knows what the player sends.** His screens are fed by the AI too, so he sees everything green and asks
+  for real readings. No line of his states a live fact the player did not send (D2: the spoof gives itself away by
+  knowing more).
+- Data: a conversation graph in `Data/Run/operator_chat.json` (conversations of nodes with alternative wordings, a sender,
+  conditions and effects; a player turn has exactly three replies, light / matter-of-fact / worried). Logic in pure C#
+  (`DispatchChat`). `ChatScriptTests` fails on anything broken in the file.
 - Arc of a run: early the operator helps (follow-ups to the briefing, procedures). Around 40 % the connection becomes
   unstable (glitches). Then the AI **impersonates the operator**: messages that send the player to a wrong node or rack,
   or claim the copy has stopped. Every spoofed message can be disproved by a physical check. Late, the real operator
   writes: "I didn't send that." The rule "screens lie, physics doesn't" now covers people too.
+
+**Wordings belong together.** A conversation picks one "take" when it starts and uses it for every line and reply: the
+first wording of each line is one exchange, the second another. So an answer is written for the reply in the same
+position, and every line has either one wording or as many as the others (`Takes`, checked by the tests).
+
+**Built (task A3): the conversation**, shown on the tablet as **Messenger** (a contact bar, bubbles with the time, the
+three replies where one would type). Three kinds:
+- **Script** lines on a trigger (start, seconds played, copy progress, port linked / refused). At 25 / 50 / 75 % he asks for
+  the copy number and the reply carries it.
+- **Work**: a line of the Case log that is out of the ordinary has a **Send** button (`ChatFact.IsNotable`: the traced row,
+  a high feeder, a hot return line, a rack that is warm or not working normally, a wrong disconnect, "pulled", recorded in
+  the log). Normal readings stay in the log. Each fact is sent once; a rack seen more closely is a new fact. He never
+  deduces for the player, and **he does not repeat the report back** ("50 degrees? That's a lot!"): he reacts to what it
+  means, as a colleague would. What he has nothing particular to say about gets a short acknowledgement.
+- **Rapport**: 8 topics with 2 variants each, one of each per run in an order chosen by the run seed, topics not seen in
+  earlier runs first (seen = the player had the chat in front; saved in `chat_seen.json`; when all were seen it starts over).
+  Exchanges have at most 3 player turns; replies move a rapport value (-5 to 5) and set flags that later conditions read.
+
+Pace (in the file's `timing`): small talk only in a quiet moment (not in a Link session, not within 15 s of a clue,
+60-90 s after the last conversation, not in the first 30 s). Unread messages do not hold him back. Unanswered for 40 s he
+drops it with a short line. A
+fact sent closes open small talk without a penalty. **Two clocks:** delays, cooldown and the reply timeout count played
+time, which stands still while the tablet is up (the player can think); typing takes real time, so he still answers then.
+Typing delay per sender; the spoof has none. The technician's name is `technician` in the file ("the night tech" for now).
 
 ## Room changes
 

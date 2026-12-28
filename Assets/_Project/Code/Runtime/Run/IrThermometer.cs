@@ -10,7 +10,7 @@ namespace ColdShutdown.Runtime
     /// The infrared thermometer. While T or the right mouse button is held, a reading shows under the crosshair: the live front temperature of
     /// the rack the crosshair is on, or the temperature of the room for anything else. The player has it from the start for now (later it is found
     /// in the storage room). This is the only place a rack's temperature comes from: the rack's readout shows fans and load only.
-    /// A hall rack held in view for a moment is written to the notes. The racks of the security office are not part of the hall: they read as a
+    /// A hall rack held in view for a moment is written to the tablet's log. The racks of the security office are not part of the hall: they read as a
     /// normal rack (<see cref="RunCase.GetBackgroundRackTemperature"/>), never as the room.
     /// </summary>
     public class IrThermometer : MonoBehaviour
@@ -21,7 +21,7 @@ namespace ColdShutdown.Runtime
         /// <summary>The needle (the digits) moves this many degrees a second, so a jump from the room to a hot rack takes a moment.</summary>
         private const float Slew = 70f;
 
-        /// <summary>Seconds the crosshair must stay on one rack, with the reading settled, before the notes get the value.</summary>
+        /// <summary>Seconds the crosshair must stay on one rack, with the reading settled, before the tablet's log gets the value.</summary>
         private const float LogAfterSeconds = 0.4f;
 
         private readonly RaycastHit[] hits = new RaycastHit[32];
@@ -106,7 +106,8 @@ namespace ColdShutdown.Runtime
 
         private void Update()
         {
-            bool wanted = IsHeld() && director != null && director.PlayerCanAct;
+            // Not while the tablet is in the hands: the right button belongs to its screen then.
+            bool wanted = IsHeld() && director != null && director.PlayerCanAct && !(director.Tablet != null && director.Tablet.IsUp);
             if (!wanted || !Measure(out float target, out string template, out var hallRack))
             {
                 if (wasActive) Hide();

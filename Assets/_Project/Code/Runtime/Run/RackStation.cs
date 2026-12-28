@@ -22,7 +22,7 @@ namespace ColdShutdown.Runtime
     /// <summary>
     /// What the player does at a rack of the hall (on the rack's body: the door has its own interactable on F). The station only exists for the
     /// player while the rack's door is open: a closed rack offers nothing on E (its temperature comes from the IR thermometer, <see cref="IrThermometer"/>).
-    /// With the door open, the first E looks inside (fans and load, written to the notes); then E connects to the management port (placeholder
+    /// With the door open, the first E looks inside (fans and load, written to the tablet's log); then E connects to the management port (placeholder
     /// Breach), and holding E cuts the network (3 s) and the power (5 s). The rogue rack wins the run; any other rack is a wrong disconnect.
     /// </summary>
     public class RackStation : RunStation
@@ -112,7 +112,8 @@ namespace ColdShutdown.Runtime
             {
                 case RackStage.Idle:
                     if (IsLocked) return;
-                    Director.Panel.Open("breach", Director.Texts.breachTitle, Director.Texts.breachDescription, OnBreachResult);
+                    // The tablet is plugged into the rack's management port; the Breach minigame runs on it.
+                    Director.ConnectRack(id, OnBreachResult);
                     break;
                 case RackStage.Connected:
                     Stage = RackStage.NetworkCut;
@@ -125,7 +126,7 @@ namespace ColdShutdown.Runtime
             }
         }
 
-        /// <summary>The look inside the open rack, as a message and a line in the notes: fans and load (never the temperature).</summary>
+        /// <summary>The look inside the open rack, as a message and a line in the tablet's log: fans and load (never the temperature).</summary>
         public void Inspect()
         {
             var texts = Director.Texts;

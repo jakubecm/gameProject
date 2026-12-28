@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ColdShutdown.Runtime
 {
     /// <summary>
-    /// Every player-facing text of a run (briefing, readouts, station labels, AI messages, notes, end screen), read from
+    /// Every player-facing text of a run (briefing, readouts, station labels, AI messages, the tablet, end screen), read from
     /// <c>Data/Run/run_texts.json</c>. The field names are the JSON keys. A text may contain <c>{name}</c> placeholders;
     /// <see cref="Fill"/> replaces them.
     /// </summary>
@@ -75,23 +75,47 @@ namespace ColdShutdown.Runtime
         public string panelAllNominal;
         public string panelRow;
 
-        public string notesTitle;
-        public string notesExfiltration;
-        public string notesNoClues;
-        public string notesCandidates;
-        public string notesAisles;
-        public string notesAislesMany;
-        public string notesAisle;
-        public string notesReturnLines;
-        public string notesFeeders;
-        public string notesRacksAisle;
-        public string notesRacksAll;
-        public string notesRackLine;
-        public string notesRackTemperature;
-        public string notesRackInspection;
-        public string notesNoRacks;
-        public string notesWrong;
-        public string notesClose;
+        public string tabletCaseTitle;
+        public string tabletStatusTitle;
+        public string tabletChatTitle;
+        public string chatOnline;
+        public string chatHint;
+        public string tabletLinkTitle;
+        public string chatEmpty;
+        public string chatUnread;
+        public string chatYou;
+        public string chatTyping;
+        public string chatSend;
+        public string chatSent;
+        public string chatRow;
+        public string chatFeeder;
+        public string chatReturnLine;
+        public string chatRackTemperature;
+        public string chatRackInspection;
+        public string chatRackBoth;
+        public string chatPulled;
+        public string logPulled;
+        public string linkIdle;
+        public string linkConnected;
+        public string linkLive;
+        public string linkAccess;
+        public string caseMapTitle;
+        public string caseLogTitle;
+        public string caseLegend;
+        public string aisleNorth;
+        public string aisleSouth;
+        public string markSuspect;
+        public string markRuledOut;
+        public string logEmpty;
+        public string logTrace;
+        public string logFeeder;
+        public string logReturnLine;
+        public string logRack;
+        public string logRackTemperature;
+        public string logRackInspection;
+        public string statusExfiltration;
+        public string statusThrottle;
+        public string statusWrong;
 
         public string endWonTitle;
         public string endLostTitle;

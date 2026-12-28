@@ -64,8 +64,13 @@ namespace ColdShutdown.Runtime
         /// <summary>Raised when the computer goes off, starts booting, is on, or starts shutting down.</summary>
         public event Action<PowerState> PowerChanged;
 
-        public Desktop(RectTransform root, DesktopTheme theme, bool startOn = true, float startMinutes = 2f * 60f + 13f, Texture wallpaperPicture = null)
+        private readonly bool canShutDown;
+
+        /// <summary><paramref name="canShutDown"/> false: no Start menu (the service tablet is always on).</summary>
+        public Desktop(RectTransform root, DesktopTheme theme, bool startOn = true, float startMinutes = ColdShutdown.Core.RunTuning.NightStartMinutes, Texture wallpaperPicture = null,
+            bool canShutDown = true)
         {
+            this.canShutDown = canShutDown;
             this.theme = theme;
             this.startMinutes = startMinutes;
 
@@ -107,6 +112,7 @@ namespace ColdShutdown.Runtime
             UiFactory.Place((RectTransform)shutDown.transform, UiFactory.TopLeft, new Vector2(8f, -8f), new Vector2(214f, 48f));
             shutDown.onClick.AddListener(ShutDown);
             start.onClick.AddListener(ToggleStartMenu);
+            start.gameObject.SetActive(canShutDown);
             CloseStartMenu();
 
             // The boot and shutdown screen.
@@ -242,7 +248,8 @@ namespace ColdShutdown.Runtime
                 return existing;
             }
 
-            var window = new DesktopWindow(this, app, windowLayer, taskLayer, theme, windows.Count);
+            // A computer cascades its windows; the tablet's lie on top of each other, so they never cover the icons or the taskbar.
+            var window = new DesktopWindow(this, app, windowLayer, taskLayer, theme, canShutDown ? windows.Count : 0);
             windows.Add(window);
             app.Build(window.Content, theme);
             Focus(window);
@@ -308,10 +315,10 @@ namespace ColdShutdown.Runtime
             foreach (var window in windows) window.App.Resumed();
         }
 
-        /// <summary>Keeps the clock and the boot going. Give it real time: it must run while the game is paused. The clock is the night shift's: it starts at 02:13.</summary>
+        /// <summary>Keeps the clock and the boot going. Give it real time: it must run while the game is paused. The clock is the night's (<see cref="NightClock"/>).</summary>
         public void Tick(float deltaTime)
         {
-            int minute = Mathf.FloorToInt(startMinutes + Time.realtimeSinceStartup / 60f) % (24 * 60);
+            int minute = Mathf.FloorToInt(startMinutes + NightClock.ElapsedSeconds / ColdShutdown.Core.RunTuning.SecondsPerNightMinute) % (24 * 60);
             if (minute != shownMinute)
             {
                 shownMinute = minute;
@@ -457,7 +464,8 @@ namespace ColdShutdown.Runtime
                 var window = windows[i];
                 var button = UiFactory.Button("Task_" + window.App.Id, taskLayer, window.App.Title, theme, theme.smallSize + 1,
                     new Color(1f, 1f, 1f, 0.14f), theme.taskbarText);
-                UiFactory.Place((RectTransform)button.transform, UiFactory.BottomLeft, new Vector2(108f + i * 176f, 4f), new Vector2(168f, TaskbarHeight - 8f));
+                float first = canShutDown ? 108f : 8f;
+                UiFactory.Place((RectTransform)button.transform, UiFactory.BottomLeft, new Vector2(first + i * 176f, 4f), new Vector2(168f, TaskbarHeight - 8f));
                 button.onClick.AddListener(() => Focus(window));
 
                 var picture = theme.IconFor(window.App.Id);

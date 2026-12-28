@@ -75,6 +75,7 @@ namespace ColdShutdown.Runtime
         private void OnDisable()
         {
             if (runDirector != null) runDirector.RunEnded -= OnRunEnded;
+            GamePause.Release(this);
             Time.timeScale = 1f;
             AudioListener.pause = false;
         }
@@ -256,7 +257,7 @@ namespace ColdShutdown.Runtime
         {
             // The world stays on screen, frozen, behind the end screen; the player stands still and the mouse is free.
             SetState(GameState.Ended);
-            Time.timeScale = 0f;
+            GamePause.Request(this);
             if (input != null) input.InputEnabled = false;
             if (interactor != null) interactor.enabled = false;
             if (prompt != null) prompt.SetVisible(false);
@@ -269,7 +270,7 @@ namespace ColdShutdown.Runtime
             busy = true;
             yield return FadeTo(1f, 0.6f);
             endScreen.HideNow();
-            Time.timeScale = 1f;
+            GamePause.Release(this);
             runDirector.RequestNewRun();
             yield return null;
             SetPlayerActive(true);
@@ -284,7 +285,7 @@ namespace ColdShutdown.Runtime
             busy = true;
             yield return FadeTo(1f, 0.6f);
             endScreen.HideNow();
-            Time.timeScale = 1f;
+            GamePause.Release(this);
             runDirector.RequestNewRun();
             // As at the first start: the level has finished its frame, then the flying camera is set up on it.
             yield return null;
@@ -298,7 +299,7 @@ namespace ColdShutdown.Runtime
         private void Pause()
         {
             SetState(GameState.Paused);
-            Time.timeScale = 0f;
+            GamePause.Request(this);
             AudioListener.pause = true;
             if (input != null) input.InputEnabled = false;
             if (interactor != null) interactor.enabled = false;
@@ -310,7 +311,7 @@ namespace ColdShutdown.Runtime
         {
             settings.HideNow();
             pause.Hide();
-            Time.timeScale = 1f;
+            GamePause.Release(this);
             AudioListener.pause = false;
             if (input != null) input.InputEnabled = true;
             if (interactor != null) interactor.enabled = true;

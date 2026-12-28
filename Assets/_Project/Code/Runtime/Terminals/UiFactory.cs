@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,6 +8,7 @@ namespace ColdShutdown.Runtime
     internal static class UiFactory
     {
         private static Font font;
+        private static readonly Dictionary<int, Sprite> roundedSprites = new Dictionary<int, Sprite>();
 
         /// <summary>The built-in font; it has the Czech letters.</summary>
         public static Font Font
@@ -40,6 +42,46 @@ namespace ColdShutdown.Runtime
             image.color = color;
             image.raycastTarget = raycast;
             return image;
+        }
+
+        /// <summary>A panel with rounded corners of <paramref name="radius"/> units; twice the radius square is a circle.</summary>
+        public static Image Rounded(string name, Transform parent, Color color, int radius, bool raycast = false)
+        {
+            var image = Image(name, parent, color, raycast);
+            Round(image, radius);
+            return image;
+        }
+
+        /// <summary>Rounds the corners of a panel.</summary>
+        public static void Round(Image image, int radius)
+        {
+            if (!roundedSprites.TryGetValue(radius, out var sprite) || sprite == null) roundedSprites[radius] = sprite = RoundedSprite(radius);
+            image.sprite = sprite;
+            image.type = UnityEngine.UI.Image.Type.Sliced;
+        }
+
+        // A white square with round corners, made here so there is no picture to import: the corners stay, the middle stretches.
+        private static Sprite RoundedSprite(int radius)
+        {
+            int size = radius * 2 + 2;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = Mathf.Max(0f, Mathf.Max(radius - (x + 0.5f), x + 0.5f - (size - radius)));
+                    float dy = Mathf.Max(0f, Mathf.Max(radius - (y + 0.5f), y + 0.5f - (size - radius)));
+                    float alpha = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            var sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect,
+                new Vector4(radius, radius, radius, radius));
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
         }
 
         public static Text Text(string name, Transform parent, string text, int size, Color color,

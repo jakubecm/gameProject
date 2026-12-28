@@ -79,8 +79,11 @@ namespace ColdShutdown.Core
 
         public CandidateSet Candidates { get; }
 
-        /// <summary>What the player has measured and read (the notes show it).</summary>
+        /// <summary>What the player has measured and read (the tablet's Case app shows it).</summary>
         public RunLog Log { get; } = new RunLog();
+
+        /// <summary>The player's own marks on the hall map (tablet). A new run starts with none.</summary>
+        public CaseMarks Marks { get; } = new CaseMarks();
 
         public RunPhase Phase { get; private set; } = RunPhase.Briefing;
 
@@ -106,6 +109,9 @@ namespace ColdShutdown.Core
 
         /// <summary>The copy progress changed (0 to 1).</summary>
         public event Action<float> ExfiltrationChanged;
+
+        /// <summary>The uplink was throttled.</summary>
+        public event Action Throttled;
 
         /// <summary>A rack that was not the rogue rack was disconnected.</summary>
         public event Action<RackId> WrongDisconnect;
@@ -155,7 +161,9 @@ namespace ColdShutdown.Core
         public bool Throttle()
         {
             RequirePlaying("throttle the uplink");
-            return Clock.Throttle();
+            if (!Clock.Throttle()) return false;
+            Throttled?.Invoke();
+            return true;
         }
 
         /// <summary>Adds copy progress at once (the debug menu). Can lose the run.</summary>

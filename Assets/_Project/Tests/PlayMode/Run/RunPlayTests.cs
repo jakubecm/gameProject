@@ -21,8 +21,16 @@ namespace ColdShutdown.Tests.PlayMode.Run
         private RunDirector director;
         private GameFlow flow;
 
+        // The seen chat topics go to a file of their own, not into the player's save.
+        [SetUp]
+        public void SetUp() => FileTopicMemory.PathOverride = System.IO.Path.Combine(Application.temporaryCachePath, "test_chat_seen.json");
+
         [TearDown]
-        public void TearDown() => Time.timeScale = 1f;
+        public void TearDown()
+        {
+            FileTopicMemory.PathOverride = null;
+            Time.timeScale = 1f;
+        }
 
         private IEnumerator StartRun()
         {
@@ -79,7 +87,8 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsTrue(station.HasInspected);
             Assert.IsFalse(director.Panel.IsOpen, "looking inside does not connect");
             station.Act();
-            Assert.IsTrue(director.Panel.IsOpen, "the connection opens the placeholder Breach");
+            Assert.IsTrue(director.Tablet.Tablet.Link.IsConnected, "the connection plugs the tablet in; the Breach runs on it");
+            Assert.IsFalse(director.Panel.IsOpen);
             director.DebugSolvePlaceholder();
             Assert.AreEqual(RackStage.Connected, station.Stage);
             station.Act();
@@ -132,8 +141,10 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.AreEqual(runCase.Aisles.Count, director.State.Log.ReturnLines.Count);
             Assert.IsTrue(director.State.Candidates.IsSingleAisle, "node + aisle clues leave one aisle");
             Assert.AreEqual(runCase.RogueRack.AisleId, director.State.Candidates.SingleAisle.Value);
-            StringAssert.Contains(runCase.RogueRack.AisleId.Code, director.Notes.BuildText());
-            StringAssert.Contains("rogue rack is in aisle", director.Notes.BuildText());
+            string log = CaseApp.BuildLog(director.Texts, director.State.Log);
+            StringAssert.Contains("Return line " + runCase.RogueRack.AisleId.Code, log, "the raw reading is logged");
+            StringAssert.Contains("Trace: row " + runCase.RogueNode.Row, log);
+            StringAssert.Contains("Feeder " + runCase.RelayNode.Code, log);
 
             // A decoy: a wrong disconnect, the copy jumps.
             float before = director.State.Exfiltration;
@@ -143,7 +154,8 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsNotNull(observed, "inspecting a rack puts it in the notes");
             Assert.AreEqual(RackFans.Stopped, observed.Fans);
             Assert.IsFalse(observed.Temperature.HasValue, "the temperature comes only from the thermometer");
-            StringAssert.Contains(decoy.ToString(), director.Notes.BuildText());
+            StringAssert.Contains(decoy.ToString(), CaseApp.BuildLog(director.Texts, director.State.Log));
+            Assert.AreEqual(AisleMark.Unknown, director.State.Marks.Get(decoy.AisleId), "the game marks nothing by itself");
             Assert.AreEqual(1, director.State.WrongDisconnects);
             Assert.Greater(director.State.Exfiltration, before);
             Assert.AreEqual(RunPhase.Playing, director.State.Phase);
@@ -210,10 +222,13 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.AreEqual(InteractKey.Secondary, eyes.Focused.Key);
             Assert.IsNull(eyes.Companion, "a closed rack cannot be inspected");
 
+            // The door swings with the frame time: in a slow frame it is out of the view ray. Time stands still for the look.
+            Time.timeScale = 0f;
             rack.Door.SetOpen(true);
             Assert.IsTrue(station.enabled);
             yield return null;
             Assert.AreSame(station, eyes.Companion, "with the door open E works the rack while F works the door");
+            Time.timeScale = 1f;
             StringAssert.Contains("Inspect", station.Prompt);
 
             eyes.Companion.Interact(eyes);

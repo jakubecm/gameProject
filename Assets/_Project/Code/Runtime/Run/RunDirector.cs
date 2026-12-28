@@ -22,13 +22,20 @@ namespace ColdShutdown.Runtime
         [SerializeField] private LevelBuilder levelBuilder;
         [Tooltip("Data/Run/run_texts.json")]
         [SerializeField] private TextAsset textsFile;
+        [Tooltip("Prefabs/Props/ServiceTablet: the tablet the player carries.")]
+        [SerializeField] private ServiceTablet tabletPrefab;
+        [Tooltip("Data/Run/operator_chat.json: what Dispatch says.")]
+        [SerializeField] private TextAsset chatFile;
 
         private GameFlow gameFlow;
         private bool flowHooked;
         private RunTexts texts;
         private RunOverlay overlay;
         private PlaceholderMinigamePanel panel;
-        private NotesOverlay notes;
+        private HeldTablet tablet;
+        private ChatScript chatScript;
+        private DispatchChat chat;
+        private readonly ITopicMemory topicMemory = new FileTopicMemory();
         private IrThermometer thermometer;
         private RunCase runCase;
         private RunState state;
@@ -62,7 +69,13 @@ namespace ColdShutdown.Runtime
 
         public IrThermometer Thermometer => thermometer;
 
-        public NotesOverlay Notes => notes;
+        /// <summary>The service tablet in the player's hands, or null before there is a player.</summary>
+        public HeldTablet Tablet => tablet;
+
+        /// <summary>The conversation with Dispatch of the current run.</summary>
+        public DispatchChat Chat => chat;
+
+        public ChatScript ChatScript => chatScript;
 
         public LevelBuilder LevelBuilder => levelBuilder;
 
@@ -75,12 +88,15 @@ namespace ColdShutdown.Runtime
             return rack != null && rackIds.TryGetValue(rack, out id);
         }
 
-        /// <summary>The player can act in the world: the run is being played, no panel of the run is open and the input is not taken by a terminal.</summary>
+        /// <summary>
+        /// The player can act in the world: the run is being played, no panel of the run is open, the input is not taken by a terminal and
+        /// nothing but the tablet itself has paused the game (so this also says whether the tablet may be up).
+        /// </summary>
         public bool PlayerCanAct
         {
             get
             {
-                if (!IsPlaying || uiDepth > 0 || Time.timeScale <= 0f) return false;
+                if (!IsPlaying || uiDepth > 0 || GamePause.IsHeldByOther(tablet)) return false;
                 var flow = Flow;
                 if (flow != null && flow.State != GameState.Playing) return false;
                 if (input == null) input = FindAnyObjectByType<PlayerInputReader>();
@@ -91,8 +107,10 @@ namespace ColdShutdown.Runtime
         /// <summary>Debug: the clock does not advance.</summary>
         public bool ClockFrozen { get; set; }
 
-        /// <summary>True while a panel of the run is open, and in the frame it closed: <see cref="GameFlow"/> then leaves Escape alone.</summary>
-        public bool ConsumesEscape => uiDepth > 0 || escapeFrame == Time.frameCount;
+        /// <summary>
+        /// True while a panel of the run or the tablet is open, and in the frame it closed: <see cref="GameFlow"/> then leaves Escape alone.
+        /// </summary>
+        public bool ConsumesEscape => uiDepth > 0 || escapeFrame == Time.frameCount || (tablet != null && (tablet.IsUp || tablet.ConsumedEscape));
 
         /// <summary>A new run was prepared (a level was built): the briefing is next.</summary>
         public event Action<RunState> RunPrepared;
@@ -102,15 +120,13 @@ namespace ColdShutdown.Runtime
         private void Awake()
         {
             texts = RunTexts.Parse(textsFile != null ? textsFile.text : null) ?? new RunTexts();
+            chatScript = ChatScript.Parse(chatFile != null ? chatFile.text : null);
             overlay = new GameObject("Run Overlay").AddComponent<RunOverlay>();
             overlay.transform.SetParent(transform, false);
             overlay.Init(this);
             panel = new GameObject("Minigame Panel").AddComponent<PlaceholderMinigamePanel>();
             panel.transform.SetParent(transform, false);
             panel.Init(this);
-            notes = new GameObject("Notes Overlay").AddComponent<NotesOverlay>();
-            notes.transform.SetParent(transform, false);
-            notes.Init(this);
             thermometer = new GameObject("IR Thermometer").AddComponent<IrThermometer>();
             thermometer.transform.SetParent(transform, false);
             thermometer.Init(this);
@@ -124,15 +140,27 @@ namespace ColdShutdown.Runtime
         private void OnDisable()
         {
             if (levelBuilder != null) levelBuilder.LevelBuilt -= OnLevelBuilt;
+            NightClock.Source = null;
         }
 
         private void Update()
         {
-            if (state == null || state.Phase != RunPhase.Playing || ClockFrozen) return;
+            if (state != null) EnsureTablet();
+            ShowUnread();
+            if (state == null || state.Phase != RunPhase.Playing) return;
 
             var flow = Flow;
             if (flow != null && flow.State != GameState.Playing) return;
-            state.Tick(Time.deltaTime);
+            if (!ClockFrozen) state.Tick(Time.deltaTime);
+            // Typing takes real time, so Dispatch also answers while the tablet has the game paused.
+            chat?.Update(Time.unscaledDeltaTime);
+        }
+
+        // A corner line while messages wait, unless the tablet is up anyway.
+        private void ShowUnread()
+        {
+            bool waiting = IsPlaying && chat != null && chat.Unread > 0 && !(tablet != null && tablet.IsUp);
+            overlay.Notice = waiting ? RunTexts.Fill(texts.chatUnread, "count", chat.Unread.ToString()) : string.Empty;
         }
 
         private GameFlow Flow
@@ -159,11 +187,17 @@ namespace ColdShutdown.Runtime
         private void OnLevelBuilt(LevelBuilder builder)
         {
             ResetUi();
+            if (tablet != null)
+            {
+                tablet.LowerNow();
+                tablet.Tablet.ResetForRun();
+            }
             hallRacks.Clear();
             rackIds.Clear();
             feedersRead.Clear();
             state = null;
             runCase = null;
+            chat = null;
             if (builder.Layout == null) return;
 
             var plan = HallPlan.Create(builder.Layout);
@@ -181,6 +215,9 @@ namespace ColdShutdown.Runtime
             state.ClueFound += OnClueFound;
             state.WrongDisconnect += OnWrongDisconnect;
             state.RunEnded += OnStateEnded;
+            // After the director's own listeners, so a clue is logged before the operator answers it.
+            chat = new DispatchChat(state, chatScript.Graph, topicMemory);
+            NightClock.Source = () => state != null ? state.ElapsedSeconds : 0f;
 
             foreach (var pair in RackPlacement.ApplyCase(builder.GetComponentsInChildren<Rack>(), runCase, plan, builder.transform, LevelBuilder.RackSeed))
             {
@@ -190,9 +227,37 @@ namespace ColdShutdown.Runtime
                 station.Init(this, pair.Key, pair.Value);
             }
             StationSpawner.Spawn(this, builder);
+            EnsureTablet();
 
             RunPrepared?.Invoke(state);
             TryShowBriefing();
+        }
+
+        // The tablet hangs on the player's camera. Made when there is a player, and again if the player was rebuilt.
+        private void EnsureTablet()
+        {
+            if (tablet != null || tabletPrefab == null || levelBuilder == null || levelBuilder.Player == null) return;
+
+            var player = levelBuilder.Player;
+            var camera = player.GetComponentInChildren<Camera>(true);
+            if (camera == null) return;
+
+            var holder = new GameObject("Held Tablet");
+            holder.transform.SetParent(camera.transform, false);
+            var model = Instantiate(tabletPrefab, holder.transform);
+            // Nothing of it may stand in the way of the view ray or of the player.
+            foreach (var collider in model.GetComponentsInChildren<Collider>(true)) Destroy(collider);
+            foreach (var part in model.GetComponentsInChildren<Transform>(true)) part.gameObject.isStatic = false;
+            model.Build(this);
+
+            tablet = holder.AddComponent<HeldTablet>();
+            tablet.Init(camera, model, player.GetComponentInChildren<PlayerInputReader>(true), player.GetComponentInChildren<Interactor>(true), () => PlayerCanAct);
+            // Putting the tablet away is pulling the cable.
+            tablet.Lowered += () =>
+            {
+                model.CloseLink();
+                chat?.LinkClosed();
+            };
         }
 
         private static int NewSeed() => (Environment.TickCount ^ Guid.NewGuid().GetHashCode()) & int.MaxValue;
@@ -236,6 +301,37 @@ namespace ColdShutdown.Runtime
 
         public bool Throttle() => IsPlaying && state.Throttle();
 
+        /// <summary>Sends a line of the Case log to Dispatch and brings the Chat to the front. False if it was sent before.</summary>
+        public bool SendFact(CaseFacts.Entry entry)
+        {
+            if (chat == null || !chat.Send(entry.Fact, entry.Message)) return false;
+
+            if (tablet != null && tablet.IsUp) tablet.Tablet.Desktop.Open(tablet.Tablet.Chat);
+            return true;
+        }
+
+        /// <summary>
+        /// Plugs the tablet into a rack's management port: it comes up with the Link program, the game is not paused, and the Breach runs
+        /// there. <paramref name="done"/> gets the result; unplugging (Tab, Escape) gives none. Returns false if the tablet cannot be taken up.
+        /// </summary>
+        public bool ConnectRack(RackId rack, Action<MinigameResult> done)
+        {
+            if (tablet == null || !PlayerCanAct) return false;
+
+            tablet.Raise(pauseGame: false);
+            if (!tablet.IsUp) return false;
+
+            tablet.Tablet.OpenLink(rack.ToString(), result =>
+            {
+                tablet.Lower();
+                if (result.Success) overlay.Toast(RunTexts.Fill(texts.linkAccess, "rack", rack.ToString()), 6f);
+                else chat?.LinkFailed(rack);
+                done?.Invoke(result);
+            });
+            chat?.LinkOpened(rack);
+            return true;
+        }
+
         /// <summary>
         /// The clamp meter on a node's feeder: the reading in amperes. Reading both high feeders gives the power clue.
         /// </summary>
@@ -251,7 +347,7 @@ namespace ColdShutdown.Runtime
         public bool HasReadFeeder(HallNode node) => feedersRead.Contains(node);
 
         /// <summary>
-        /// The return-line board: reads all twelve return lines into the notes and gives the aisle clue (the two aisles that run hot).
+        /// The return-line board: reads all twelve return lines into the tablet's log and gives the aisle clue (the two aisles that run hot).
         /// Returns the clue, also when the player had it already.
         /// </summary>
         public AisleClue ReadReturnLines()
@@ -270,7 +366,7 @@ namespace ColdShutdown.Runtime
             state.Log.RecordInspection(rack, reading.Fans, reading.Load);
         }
 
-        /// <summary>The IR thermometer was held on a hall rack long enough to read it: the front temperature goes to the notes.</summary>
+        /// <summary>The IR thermometer was held on a hall rack long enough to read it: the front temperature goes to the tablet's log.</summary>
         public void NoteTemperature(RackId rack, float celsius)
         {
             if (state != null) state.Log.RecordTemperature(rack, celsius);
@@ -292,10 +388,16 @@ namespace ColdShutdown.Runtime
             }
         }
 
-        private void OnClueFound(IClue clue) => overlay.Toast(ClueSentence(clue), ClueToastSeconds);
+        private void OnClueFound(IClue clue)
+        {
+            // The tablet's log keeps the raw fact of the trace; the other clues come from readings that are logged as they are taken.
+            if (clue is HallRowClue row) state.Log.RecordRow(row.Row);
+            overlay.Toast(ClueSentence(clue), ClueToastSeconds);
+        }
 
         private void OnWrongDisconnect(RackId rack)
         {
+            state.Log.RecordPulled(rack);
             var messages = texts.wrongDisconnectMessages;
             if (messages == null || messages.Length == 0) return;
             string message = messages[UnityEngine.Random.Range(0, messages.Length)];
@@ -329,9 +431,10 @@ namespace ColdShutdown.Runtime
         // The run ended or a new one starts: nothing of the old panels stays.
         private void ResetUi()
         {
+            // Before the end screen freezes the game: the tablet lets go of its own pause.
+            if (tablet != null) tablet.Lower();
             panel.CloseSilently();
             overlay.HideAll();
-            notes.Hide();
             uiDepth = 0;
         }
 
@@ -360,7 +463,9 @@ namespace ColdShutdown.Runtime
             if (runCase == null) return "No run.";
             string decoys = string.Join(", ", runCase.Decoys.Select(rack => rack.ToString()));
             return $"Seed {runCase.Seed}\nRogue rack: {runCase.RogueRack}\nRelay node: {runCase.RelayNode} (hot aisle {runCase.RelayAisle})\n" +
-                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}";
+                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}\n" +
+                   $"Candidates: {string.Join(", ", state.Candidates.Nodes.Select(node => node.Code))} | aisles {state.Candidates.Aisles.Count}" +
+                   (state.Candidates.IsSingleAisle ? $" ({state.Candidates.SingleAisle})" : string.Empty);
         }
 
         public void DebugAddExfiltration(float amount)
@@ -368,9 +473,14 @@ namespace ColdShutdown.Runtime
             if (IsPlaying) state.AddExfiltration(amount);
         }
 
-        /// <summary>Solves the placeholder minigame that is open, if any. Returns false when none is open.</summary>
+        /// <summary>Solves the placeholder minigame that is open (the panel's or the tablet's Link), if any. Returns false when none is open.</summary>
         public bool DebugSolvePlaceholder()
         {
+            if (tablet != null && tablet.Tablet.Link.IsConnected)
+            {
+                tablet.Tablet.Link.Solve();
+                return true;
+            }
             if (!panel.IsOpen) return false;
             panel.Solve();
             return true;

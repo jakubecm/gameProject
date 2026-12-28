@@ -37,6 +37,12 @@ namespace ColdShutdown.Runtime
         public IInteractable Focused => focused;
 
         /// <summary>
+        /// The hands are busy (the service tablet is up): nothing is looked at or used, and the prompt is hidden. Separate from
+        /// <c>enabled</c>, which menus, panels and terminals own.
+        /// </summary>
+        public bool Blocked { get; set; }
+
+        /// <summary>
         /// A second thing that can be used on the same look, on the other key: when the view ray hits something whose parents hold more than
         /// one interactable (a rack door on F, the rack itself on E), the next one with another key. Single presses only (no hold). Null if none.
         /// </summary>
@@ -88,6 +94,14 @@ namespace ColdShutdown.Runtime
         private void Update()
         {
             if (viewCamera == null) return;
+
+            if (Blocked)
+            {
+                CancelHold();
+                SetFocus(null);
+                companion = null;
+                return;
+            }
 
             SetFocus(FindTarget());
             companion = focused != null && foundCompanion != null && foundCompanion.HoldDuration <= 0f ? foundCompanion : null;

@@ -3,12 +3,22 @@ using System.Collections.Generic;
 
 namespace ColdShutdown.Core
 {
-    /// <summary>What the player has measured or read so far in one run: the cooling plant's return lines, the feeders and the racks. The notes show it.</summary>
+    /// <summary>What the player has measured or read so far in one run: the trace, the feeders, the cooling plant's return lines and the racks. The tablet shows it.</summary>
     public sealed class RunLog
     {
         private readonly List<(AisleId Aisle, float Celsius)> returnLines = new List<(AisleId, float)>();
         private readonly List<(HallNode Node, float Amps)> feeders = new List<(HallNode, float)>();
         private readonly List<RackObservation> racks = new List<RackObservation>();
+        private readonly List<RackId> pulled = new List<RackId>();
+
+        /// <summary>The hall row the trace in the network room found; null until it was solved.</summary>
+        public int? TraceRow { get; private set; }
+
+        public void RecordRow(int row)
+        {
+            TraceRow = row;
+            Changed?.Invoke();
+        }
 
         /// <summary>The return lines as the player read them (all of them at once), in the order of the hall; empty until the board was read.</summary>
         public IReadOnlyList<(AisleId Aisle, float Celsius)> ReturnLines => returnLines;
@@ -20,6 +30,16 @@ namespace ColdShutdown.Core
 
         /// <summary>Every rack the player measured or inspected, in the order of the first observation.</summary>
         public IReadOnlyList<RackObservation> Racks => racks;
+
+        /// <summary>The racks that were disconnected and were not the one, in order.</summary>
+        public IReadOnlyList<RackId> Pulled => pulled;
+
+        public void RecordPulled(RackId rack)
+        {
+            if (pulled.Contains(rack)) return;
+            pulled.Add(rack);
+            Changed?.Invoke();
+        }
 
         /// <summary>Raised when something was added or changed.</summary>
         public event Action Changed;

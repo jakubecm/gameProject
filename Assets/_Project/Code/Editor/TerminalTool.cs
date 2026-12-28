@@ -255,7 +255,7 @@ namespace ColdShutdown.Editor
             return canvas;
         }
 
-        private static DesktopTheme LoadOrCreateTheme()
+        internal static DesktopTheme LoadOrCreateTheme()
         {
             var theme = AssetDatabase.LoadAssetAtPath<DesktopTheme>(ThemePath);
             if (theme != null) return theme;
