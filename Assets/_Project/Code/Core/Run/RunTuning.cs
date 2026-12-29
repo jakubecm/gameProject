@@ -64,6 +64,21 @@ namespace ColdShutdown.Core
         /// </summary>
         public int ExtraOpenableRacks = 8;
 
+        // ---- The upload at a rack (Breach) ----
+
+        /// <summary>The difficulty of the run. There is no setting for it yet.</summary>
+        public Difficulty Difficulty = Difficulty.Normal;
+
+        /// <summary>Grid, buffer, kill program and throttle sequence per difficulty.</summary>
+        public BreachSize BreachEasy = new BreachSize(4, 6, 3, 2);
+
+        public BreachSize BreachNormal = new BreachSize(5, 6, 3, 2);
+
+        public BreachSize BreachHard = new BreachSize(6, 7, 4, 2);
+
+        public BreachSize BreachFor(Difficulty difficulty) =>
+            difficulty == Difficulty.Easy ? BreachEasy : difficulty == Difficulty.Hard ? BreachHard : BreachNormal;
+
         // ---- Stations and the rack disconnect sequence ----
 
         /// <summary>How long a station stays locked after its minigame was failed.</summary>
@@ -132,6 +147,9 @@ namespace ColdShutdown.Core
             }
             if (NormalReturnLineTemperature.Max >= HotReturnLineTemperature.Min) throw new ArgumentException("The normal and the hot return-line bands overlap.");
             if (StationLockSeconds < 0f || NetworkCutSeconds < 0f || PowerCutSeconds < 0f) throw new ArgumentException("Station times cannot be negative.");
+            BreachEasy.Validate();
+            BreachNormal.Validate();
+            BreachHard.Validate();
         }
     }
 }

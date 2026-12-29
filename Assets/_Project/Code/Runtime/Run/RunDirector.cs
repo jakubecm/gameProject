@@ -366,13 +366,25 @@ namespace ColdShutdown.Runtime
             tablet.Raise(pauseGame: false);
             if (!tablet.IsUp) return false;
 
-            tablet.Tablet.OpenLink(rack.ToString(), result =>
-            {
-                tablet.Lower();
-                if (result.Success) overlay.Toast(RunTexts.Fill(texts.linkAccess, "rack", rack.ToString()), 6f);
-                else chat?.LinkFailed(rack);
-                done?.Invoke(result);
-            });
+            var upload = state.OpenUpload(rack);
+            string throttled = RunTexts.Fill(texts.uploadThrottled, "seconds", Mathf.RoundToInt(runCase.Tuning.ThrottleDurationSeconds).ToString());
+            tablet.Tablet.OpenLink(rack.ToString(), upload,
+                () =>
+                {
+                    if (state.ThrottleByUpload()) overlay.Toast(throttled, 5f);
+                },
+                result =>
+                {
+                    tablet.Lower();
+                    if (result.Success)
+                    {
+                        string access = RunTexts.Fill(texts.linkAccess, "rack", rack.ToString());
+                        // Both went through at once: the one message says both.
+                        overlay.Toast(upload.ThrottleDone ? access + "\n" + throttled : access, 6f);
+                    }
+                    else chat?.LinkFailed(rack);
+                    done?.Invoke(result);
+                });
             chat?.LinkOpened(rack);
             return true;
         }

@@ -112,7 +112,7 @@ one at a time, through the same result contract.
   `T` or the right mouse button; the front temperature of the hall rack under the crosshair, a normal rack temperature for the security
   office's racks, the room temperature (`RunTuning.RoomTemperature`) for anything else; a rack held in view is written to
   the tablet's log). `E` on a rack works only with its door open (`F` opens it): the first `E` is Inspect (fans and load,
-  also written to the tablet's log, never the temperature), after that `E` Connect to management port -> the tablet's Link app with the placeholder Breach ->
+  also written to the tablet's log, never the temperature), after that `E` Connect to management port -> the tablet's Link app with the upload puzzle (Breach, below) ->
   hold `E` 3 s "Cut network", then hold 5 s "Cut power". Closed racks offer nothing on `E`.
   Rogue rack -> Won. Any other rack -> `WrongDisconnect` and a terminal-style message from the AI.
 - Network room (MeetMeRoom): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
@@ -177,7 +177,7 @@ node until the cables of C1), "Return line B2-N: 51.0 °C", "B2-N07: 47.1 °C ·
 looked at is listed, the game filters nothing. The clue pop-ups still word the clues as sentences.
 
 **Built (task A2): Chat and Link.** Link: after the look inside an open rack, `E` plugs the tablet in: it comes up without
-pausing, the Breach placeholder (SOLVE / FAIL) runs on it, Tab or Esc pulls the cable (no result, no lock), SOLVE puts
+pausing, a placeholder (replaced by the upload puzzle in C6) runs on it, Tab or Esc pulls the cable (no result, no lock), SOLVE puts
 the tablet away and offers the cuts, FAIL locks the rack for 30 s. The Chat of A2 was replaced in A3 (below).
 
 The night begins at **00:35** (`RunTuning.NightStartMinutes`); the clocks on the screens run at twice the time played (one
@@ -268,6 +268,16 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
   log exclusions, his last messages, aisle doors locked until his access is granted.
 - C5: real **Trace** minigame (replaces the placeholder).
 - C6: real **Breach** minigame (replaces the placeholder).
+
+  **Built (C6): the upload.** On screen it is titled UPLOAD. A square grid of hex bytes; the first pick is in the top row,
+  then column and row of the last pick in turn; a cell is used once; picks fill the buffer. The **kill program** must appear
+  as consecutive picks. The optional **throttle** sequence (it may share bytes) halves the copy's speed for 60 s the moment
+  it is complete, even if the upload then fails, and even while the network room's switch is cooling down (it does not add to
+  a running throttle). Both in = success; kill in and no room left for the throttle, or "Upload now" = success; buffer full
+  (or no cell left to pick) without the kill program = fail, the rack locks for 30 s. Pulling the cable keeps the puzzle:
+  plugging in again continues it. Sizes per difficulty in `RunTuning` (Normal, the only one used: 5x5, buffer 6, kill 3,
+  throttle 2). Core: `BreachPuzzle` (seeded from run, rack and attempt; a legal path with both sequences is laid first, so it
+  can always be solved). UI: `LinkApp`. The clock runs throughout.
 
 **Phase D - Atmosphere and the AI**
 - D1: sound pass through the mixer: ambience per room, the hall, the rogue rack's loud fans, power hum, tablet

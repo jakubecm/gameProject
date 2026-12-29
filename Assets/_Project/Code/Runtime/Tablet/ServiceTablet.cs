@@ -65,11 +65,11 @@ namespace ColdShutdown.Runtime
         }
 
         /// <summary>Plugs the tablet into a rack: the Link program comes to the front with the session.</summary>
-        public void OpenLink(string rack, System.Action<MinigameResult> done)
+        public void OpenLink(string rack, ColdShutdown.Core.BreachPuzzle upload, System.Action onThrottle, System.Action<MinigameResult> done)
         {
             if (desktop == null) return;
             desktop.Open(Link);
-            Link.Connect(rack, done);
+            Link.Connect(rack, upload, onThrottle, done);
         }
 
         /// <summary>The cable is out: a session that is still open ends without a result, and the Link program closes.</summary>
