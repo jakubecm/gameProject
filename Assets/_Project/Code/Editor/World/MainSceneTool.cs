@@ -142,8 +142,17 @@ namespace ColdShutdown.Editor
             var chatScript = AssetDatabase.LoadAssetAtPath<TextAsset>(ChatScriptPath);
             if (chatScript == null) Debug.LogError($"{ChatScriptPath} not found: the operator stays silent.");
             serialized.FindProperty("chatFile").objectReferenceValue = chatScript;
+            serialized.FindProperty("thermometerPrefab").objectReferenceValue = ToolPrefab(Prop.IrThermometer);
+            serialized.FindProperty("clampMeterPrefab").objectReferenceValue = ToolPrefab(Prop.ClampMeter);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return director;
+        }
+
+        private static GameObject ToolPrefab(Prop prop)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Props.PathOf(prop));
+            if (prefab == null) Debug.LogError($"The {prop} prefab is missing: run Tools/Cold Shutdown/Create Preview Scene.");
+            return prefab;
         }
 
         /// <summary>

@@ -85,6 +85,9 @@ namespace ColdShutdown.Core
         /// <summary>The player's own marks on the hall map (tablet). A new run starts with none.</summary>
         public CaseMarks Marks { get; } = new CaseMarks();
 
+        /// <summary>The tools found and the one in the hand. A new run starts with none.</summary>
+        public ToolBelt Tools { get; } = new ToolBelt();
+
         public RunPhase Phase { get; private set; } = RunPhase.Briefing;
 
         public RunEndReason EndReason { get; private set; }

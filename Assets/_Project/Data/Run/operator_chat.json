@@ -12,6 +12,9 @@
     {"id": "start_hello", "kind": "script", "trigger": "start", "delay": 8, "start": ["line"], "nodes": [
       {"id": "line", "say": ["Dispatch here. I am not able to tell you exactly which node is the rogue one, but I can give you tips where to look. I would start with the network room, the traffic going out of there might tell you something."]}
     ]},
+    {"id": "start_tools", "kind": "script", "trigger": "start", "delay": 16, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["Before you go poking around: {technician}'s tools should still be on the bench in storage. Thermometer and clamp meter. You'll want both."]}
+    ]},
     {"id": "start_screens", "kind": "script", "trigger": "start", "delay": 25, "start": ["line"], "nodes": [
       {"id": "line", "say": ["It seems the AI has overtaken our telemetry data. I can only see the increased traffic in Wireshark. Everything else up here seems fine. Trust only what you measure, forward anything interesting to me."]}
     ]},

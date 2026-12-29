@@ -169,6 +169,7 @@ namespace ColdShutdown.Runtime
             if (GUILayout.Button("+10 % exfiltration")) runDirector.DebugAddExfiltration(0.1f);
             runDirector.ClockFrozen = GUILayout.Toggle(runDirector.ClockFrozen, "Freeze the clock");
             if (GUILayout.Button("Solve the open placeholder")) status = runDirector.DebugSolvePlaceholder() ? "Solved." : "No placeholder is open.";
+            if (GUILayout.Button("Give both tools")) runDirector.DebugGiveTools();
             GUILayout.EndHorizontal();
         }
 

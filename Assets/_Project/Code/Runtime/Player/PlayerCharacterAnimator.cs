@@ -42,14 +42,20 @@ namespace ColdShutdown.Runtime
         [Tooltip("How smoothly the speed given to the animation follows the real speed, in seconds.")]
         [SerializeField] private float speedSmoothing = 0.08f;
 
+        // The jump animation rises by itself; this much of a rise above the standing hips is left to it (a walk or a run bobs that far).
+        private const float HipRiseAllowed = 0.04f;
+
         private float smoothedSpeed;
         private float speedVelocity;
         private float groundOffset;
+        private Transform hips;
+        private float standingHips = float.NaN;
 
         private void Awake()
         {
             if (controller == null) controller = GetComponentInParent<FirstPersonController>();
             if (animator == null) animator = GetComponentInChildren<Animator>();
+            if (animator != null && animator.isHuman) hips = animator.GetBoneTransform(HumanBodyBones.Hips);
         }
 
         private void OnEnable()
@@ -97,8 +103,23 @@ namespace ColdShutdown.Runtime
                 position.x -= head.x;
                 position.z -= head.z + headBackOffset;
             }
-            position.y = groundOffset;
+            position.y = groundOffset - AnimatedRise();
             transform.localPosition = position;
+        }
+
+        // The controller already lifts the whole player in a jump, and the jump animation lifts the body again: the second rise would carry
+        // the chest up into the camera. It is taken out, measured at the hips against how high they are when standing idle.
+        private float AnimatedRise()
+        {
+            if (hips == null || animator.runtimeAnimatorController == null) return 0f;
+
+            float height = hips.position.y - transform.position.y;
+            if (!animator.IsInTransition(0) && animator.GetCurrentAnimatorStateInfo(0).IsName("Idle"))
+            {
+                standingHips = height;
+                return 0f;
+            }
+            return float.IsNaN(standingHips) ? 0f : Mathf.Max(0f, height - standingHips - HipRiseAllowed);
         }
 
         /// <summary>
