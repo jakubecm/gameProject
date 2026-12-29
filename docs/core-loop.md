@@ -272,6 +272,17 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
   on the back wall is the lie. Dispatch has no diagram and says so.
 - C2: network room: the existing notebook hosts the uplink status and Trace; throttle becomes the patch-panel gamble on the
   switch rack; the spawned kiosks are removed.
+
+  **Built (C2).** The stream has a **burst rhythm** per run (12 half-second slots, 5 with a burst; `BurstRhythm`). The
+  room's computer is the pull-out **console** of the console rack: `E` slides it out and seats the player (dark console look,
+  always on, the clock runs; `Esc` stands up and the drawer shuts). **Uplink** shows the copy %, the throttle, dropped
+  links and a 12 s graph of the outgoing traffic with the rhythm (half height while throttled); **Trace** is a placeholder
+  until C5. The **throttle gamble** is at the cross-connect cabinet next to the console (FXC-1): `F` opens the glass door,
+  ten jumpers have LEDs; one blinks in the stream's rhythm, the others each in their own (never like it, shifted or not);
+  hold `E` 1 s to pull. Right: the throttle (x0.5 for 60 s, 120 s cooldown); no LED shows the rhythm until the switch is
+  ready, then it is on another jumper and the cord is back. Wrong: a customer link drops (+3 %, x1.15 for 60 s, not
+  stacking; `RunTuning.LinkDrop*`), that jumper stays out and Dispatch hears from the customers. The upload's THROTTLE
+  sequence is **the same throttle and cooldown**: while cooling down it does nothing.
 - C3: cooling plant: the existing gauge panel gets 12 live dials (two rows) and a lying controller display; the spawned
   return-line board is removed.
 - C4: security account: the technician's login (password findable in the world, Password minigame as fallback), door
@@ -282,8 +293,8 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
   **Built (C6): the upload.** On screen it is titled UPLOAD. A square grid of hex bytes; the first pick is in the top row,
   then column and row of the last pick in turn; a cell is used once; picks fill the buffer. The **kill program** must appear
   as consecutive picks. The optional **throttle** sequence (it may share bytes) halves the copy's speed for 60 s the moment
-  it is complete, even if the upload then fails, and even while the network room's switch is cooling down (it does not add to
-  a running throttle). Both in = success; kill in and no room left for the throttle, or "Upload now" = success; buffer full
+  it is complete, even if the upload then fails (since C2 it is the cross-connect's throttle and cooldown: it does nothing while
+  that cools down). Both in = success; kill in and no room left for the throttle, or "Upload now" = success; buffer full
   (or no cell left to pick) without the kill program = fail, the rack locks for 30 s. Pulling the cable keeps the puzzle:
   plugging in again continues it. Sizes per difficulty in `RunTuning` (Normal, the only one used: 5x5, buffer 6, kill 3,
   throttle 2). Core: `BreachPuzzle` (seeded from run, rack and attempt; a legal path with both sequences is laid first, so it

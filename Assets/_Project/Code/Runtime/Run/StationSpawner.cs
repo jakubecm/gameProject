@@ -4,14 +4,13 @@ using UnityEngine;
 namespace ColdShutdown.Runtime
 {
     /// <summary>
-    /// Spawns what the run adds to the rooms the level builder has built: the Trace station, the uplink display and the throttle switch in
-    /// the meet-me room (network room), the numbers and the wiring diagram in the power room (<see cref="PowerRoomSetup"/>), the tool bench
+    /// Spawns what the run adds to the rooms the level builder has built: the console's programs and the jumpers in the meet-me room
+    /// (network room, <see cref="NetworkRoomSetup"/>), the numbers and the wiring diagram in the power room (<see cref="PowerRoomSetup"/>), the tool bench
     /// and the return-line board. They are made at run time, never part of a prefab; for what stands on the floor each room's fittings are
     /// looked at to find free floor (<see cref="StationPlacer"/>).
     /// </summary>
     internal static class StationSpawner
     {
-        private static readonly Vector2 KioskSize = new Vector2(0.5f, 0.4f);
 
         private static readonly Vector2 BenchSize = new Vector2(0.9f, 0.45f);
         private const float BenchHeight = 0.9f;
@@ -35,7 +34,7 @@ namespace ColdShutdown.Runtime
                     Debug.LogWarning($"RunDirector: no {room.Type} instance found at cell {room.Column}, {room.Row}.", director);
                     continue;
                 }
-                if (room.Type == RoomType.MeetMeRoom) SpawnNetworkRoom(director, instance);
+                if (room.Type == RoomType.MeetMeRoom) NetworkRoomSetup.Build(director, instance);
                 else if (room.Type == RoomType.PowerRoom) PowerRoomSetup.Build(director, instance);
                 else SpawnCoolingPlant(director, instance);
             }
@@ -107,25 +106,6 @@ namespace ColdShutdown.Runtime
             hit.gameObject.AddComponent<ToolPickup>().Init(director, tool);
         }
 
-        private static void SpawnNetworkRoom(RunDirector director, Transform room)
-        {
-            var placer = new StationPlacer(room);
-            var texts = director.Texts;
-
-            if (TryKiosk(placer, room, "Trace Station", new Vector2(-1.5f, -0.4f), KioskSize, 1.15f, UiKit.Accent, out var trace))
-            {
-                trace.Root.AddComponent<TraceStation>().Init(director, trace.Label);
-            }
-            if (TryKiosk(placer, room, "Uplink Display", new Vector2(1.5f, -0.4f), KioskSize, 1.15f, UiKit.Amber, out var uplink))
-            {
-                uplink.Root.AddComponent<UplinkDisplay>().Init(director, uplink.Label);
-            }
-            if (TryKiosk(placer, room, "Throttle Switch", new Vector2(0.9f, -0.4f), KioskSize, 1.15f, UiKit.Accent, out var throttle))
-            {
-                throttle.Root.AddComponent<ThrottleSwitch>().Init(director, throttle.Label);
-            }
-        }
-
         /// <summary>
         /// The cooling plant: the return-line board (one dial per aisle, the north aisles on the top row, the south aisles below, one column per node
         /// in the hall's order) by the door, where the plant's own pipes leave the wall free, and the plate "all readings nominal" over the lying
@@ -163,21 +143,6 @@ namespace ColdShutdown.Runtime
             var plate = StationKit.CreateWallPlate(room, "Cooling Panel Plate", new Vector2(1.5f, 0.36f), new Color(0.35f, 0.9f, 0.45f), 30);
             plate.Root.transform.SetLocalPositionAndRotation(new Vector3(0f, 2.25f, RoomContract.SmallRoomBackWall - 0.016f), Quaternion.Euler(0f, 180f, 0f));
             plate.Label.text = texts.coolingPanelTitle + "\n" + texts.coolingPanelStatus;
-        }
-
-        private static bool TryKiosk(StationPlacer placer, Transform room, string name, Vector2 anchor, Vector2 size, float height, Color text,
-            out StationKit.Kiosk kiosk, int fontSize = 34)
-        {
-            kiosk = default;
-            if (!placer.TryPlace(anchor, size, out var position, out float yaw))
-            {
-                Debug.LogWarning($"RunDirector: no free floor for '{name}' in {room.name}; the station is not placed.", room);
-                return false;
-            }
-
-            kiosk = StationKit.Create(room, name, size, height, text, fontSize);
-            kiosk.Root.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-            return true;
         }
     }
 }

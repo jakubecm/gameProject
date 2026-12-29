@@ -28,7 +28,7 @@ namespace ColdShutdown.Editor
         /// <summary>
         /// Meet-me room, 6 x 6 m, where every fibre and copper trunk of the building is terminated and cross-connected. Opposite the door, two 0.8 x 0.6 x 2.2 m units: left of the axis the entrance cabinet (<c>FibreEntryPoint</c>, glazed door with the lock on its right, the
         /// outside ducts on its hinge side, a DC plant inside), right of it the <c>ConsoleRack</c> (closed at the sides, servers and the pull-out console drawer). Over each a vertical galvanised duct
-        /// (rounded rectangle like the tray) joins it to the tray; every cable of the room ends in the cabinet's duct. Five racks along each side wall, the two closed cross-connect cabinets of each row at its two ends,
+        /// (rounded rectangle like the tray) joins it to the tray; every cable of the room ends in the cabinet's duct. Five racks along each side wall, the two closed cross-connect cabinets of each row at its two ends (the one next to the console, FXC-1, opens: <c>CrossConnectCabinetPatch</c>),
         /// an optical frame or copper patch rack between them, the rows starting one line gap south of the front line of the back units (z -0.6). Each rack's cord bundles (rack-local x ±0.327, z 0.235, behind the solid front bar of the top ring) climb over the
         /// roof in a green conduit that bends in a smooth S (two arcs of 0.2 m) and ends at the very middle of the tray over the rack's depth, the same perforated tray as in the hall
         /// (<c>InfrastructureModels.CableTray</c>, yellow and blue cables in it, with its bends): up the row (closed at its south end, at the last rack, by an end cap), a 0.4 m bend at the back
@@ -58,7 +58,7 @@ namespace ColdShutdown.Editor
 
             // Unevenly spaced and mixed on purpose (centres in z; 0.8 m wide, so every gap is at least a touch). The closed cabinets stand at both ends of both rows.
             var west = new[] { (Prop.CrossConnectCabinet, -0.85f), (Prop.OdfRack, -1.70f), (Prop.CopperPatchRack, -2.50f), (Prop.OdfRackSfp, -3.35f), (Prop.CrossConnectCabinet, -4.20f) };
-            var east = new[] { (Prop.CrossConnectCabinet, -0.85f), (Prop.CopperPatchRack, -1.75f), (Prop.OdfRackSfp, -2.60f), (Prop.OdfRack, -3.40f), (Prop.CrossConnectCabinet, -4.20f) };
+            var east = new[] { (Prop.CrossConnectCabinetPatch, -0.85f), (Prop.CopperPatchRack, -1.75f), (Prop.OdfRackSfp, -2.60f), (Prop.OdfRack, -3.40f), (Prop.CrossConnectCabinet, -4.20f) };
             var westBundles = new List<float>();
             var eastBundles = new List<float>();
             int index = 0;

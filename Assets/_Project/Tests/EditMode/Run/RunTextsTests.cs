@@ -73,7 +73,12 @@ namespace ColdShutdown.Tests.EditMode.Run
             StringAssert.Contains("{details}", texts.logRack);
             StringAssert.Contains("{fans}", texts.logRackInspection);
             StringAssert.Contains("{load}", texts.logRackInspection);
-            StringAssert.Contains("{percent}", texts.uplinkLine);
+            StringAssert.Contains("{percent}", texts.uplinkCopy);
+            StringAssert.Contains("{count}", texts.uplinkDrops);
+            StringAssert.Contains("{number}", texts.jumperPrompt);
+            StringAssert.Contains("{number}", texts.jumperOutPrompt);
+            StringAssert.Contains("{seconds}", texts.traceLockedMessage);
+            StringAssert.Contains("{row}", texts.traceDoneLabel);
             StringAssert.Contains("{cable}", texts.cableReading);
             StringAssert.Contains("{amps}", texts.cableReading);
             StringAssert.DoesNotContain("{node}", texts.powerClue, "the player sees cables, not nodes");

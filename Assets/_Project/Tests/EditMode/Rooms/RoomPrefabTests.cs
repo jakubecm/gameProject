@@ -378,7 +378,7 @@ namespace ColdShutdown.Tests.EditMode.Rooms
             }
         }
 
-        private static readonly string[] RackNames = { "OdfRack", "OdfRackSfp", "CopperPatchRack", "CrossConnectCabinet" };
+        private static readonly string[] RackNames = { "OdfRack", "OdfRackSfp", "CopperPatchRack", "CrossConnectCabinet", "CrossConnectCabinetPatch" };
 
         [Test]
         public void MeetMeRoom_HasItsRacksBackUnitsAndOverheadCabling()
@@ -389,6 +389,7 @@ namespace ColdShutdown.Tests.EditMode.Rooms
                 string what = $"Layout {layout + 1}";
                 Assert.AreEqual(10, RackNames.Sum(name => PropInstances(room, name).Count()), $"{what}: five racks along each side wall");
                 foreach (var name in RackNames) Assert.IsNotEmpty(PropInstances(room, name), $"{what}: no {name}");
+                Assert.AreEqual(1, PropInstances(room, "CrossConnectCabinetPatch").Count(), $"{what}: one cabinet opens");
                 // Opposite the door: the entrance cabinet left of the axis, the console rack right of it, 0.8 m units on the 1.7 m pad.
                 var entry = room.transform.InverseTransformPoint(PropInstances(room, "FibreEntryPoint").Single().transform.position);
                 Assert.AreEqual(-0.41f, entry.x, 0.01f, $"{what}: the entrance cabinet is not left of the axis");
@@ -762,6 +763,56 @@ namespace ColdShutdown.Tests.EditMode.Rooms
                         compartment.door.SetOpen(false);
                         compartment.door.Step(10f);
                     }
+                }
+            }
+        }
+
+        [Test]
+        public void MeetMeRoom_HasTheConsoleShut_AndThePatchCabinetBesideIt()
+        {
+            foreach (var (_, _, path) in Layouts(new[] { RoomType.MeetMeRoom }))
+            {
+                var room = Instantiate(path);
+                var drawer = room.GetComponentInChildren<ConsoleDrawer>();
+                Assert.IsNotNull(drawer, "the console");
+                Assert.IsNotNull(drawer.GetComponent<ConsoleTerminal>());
+                var pan = drawer.transform.Find("DrawerPan");
+                Assert.Less(pan.localPosition.z, -0.3f, "shut: the pan is inside the rack");
+                drawer.Open();
+                drawer.Step(10f);
+                Assert.AreEqual(Vector3.zero, pan.localPosition, "pulled out");
+                Assert.Greater(Quaternion.Angle(Quaternion.identity, pan.Find("Display").localRotation), 90f, "the display is up");
+                Physics.SyncTransforms();
+                foreach (var box in pan.GetComponentsInChildren<BoxCollider>())
+                {
+                    foreach (var (prop, bounds) in SolidProps(room))
+                    {
+                        if (prop.name.StartsWith("ConsoleRack")) continue;
+                        Assert.IsFalse(Overlaps(box.bounds, bounds), $"the open drawer hits {prop.name}");
+                    }
+                }
+
+                var patch = room.GetComponentInChildren<PatchCabinet>();
+                Assert.AreEqual(10, patch.Jumpers.Count);
+                Assert.IsFalse(patch.Door.IsOpen, "the glass door starts shut");
+                var console = room.transform.InverseTransformPoint(drawer.transform.position);
+                var nearest = RackNames.SelectMany(name => PropInstances(room, name))
+                    .OrderBy(rack => Vector3.Distance(room.transform.InverseTransformPoint(rack.transform.position), console)).First();
+                Assert.AreSame(patch.gameObject, nearest, "the cabinet that opens is the one next to the console");
+
+                patch.Door.SetOpen(true);
+                patch.Door.Step(10f);
+                Physics.SyncTransforms();
+                var glass = patch.Door.GetComponent<BoxCollider>();
+                var leaf = glass.bounds;
+                Assert.Greater(Mathf.Abs(room.transform.InverseTransformPoint(leaf.center).x) - leaf.extents.x, RoomContract.KeepClearWidth / 2f, "the open door stays out of the walkway");
+                // The leaf stands at a slant, so the colliders themselves are compared, not the boxes round them.
+                foreach (var other in room.GetComponentsInChildren<Collider>())
+                {
+                    if (other.transform.IsChildOf(patch.transform) || !other.bounds.Intersects(leaf)) continue;
+                    bool hit = Physics.ComputePenetration(glass, glass.transform.position, glass.transform.rotation, other, other.transform.position, other.transform.rotation,
+                        out _, out float depth);
+                    Assert.IsFalse(hit && depth > Epsilon, $"the open glass door hits {other.transform.root.name}/{other.name}");
                 }
             }
         }

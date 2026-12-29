@@ -224,12 +224,14 @@ switch sit in the middle of the west wall of the crossing.
 
 - Door pockets, 2.2 m walkway, technical ceiling and one `CameraDome` as in the other technical rooms; epoxy floor.
 - Back wall: `FibreEntryPoint` (west, x -0.41) and `ConsoleRack` (east, x +0.41), each with a vertical `FibreDuct` through the ceiling; a tray joins the two ducts.
-- Racks along both side walls, five per side, z -1.075 to -4.425, closed `CrossConnectCabinet` at both ends of each row. West: cabinet, `OdfRack`, `CopperPatchRack`, `OdfRackSfp`, cabinet.
-  East: cabinet, `CopperPatchRack`, `OdfRackSfp`, `OdfRack`, cabinet.
+- Racks along both side walls, five per side, z -1.075 to -4.425, a cross-connect cabinet at both ends of each row. West: cabinet, `OdfRack`, `CopperPatchRack`, `OdfRackSfp`, cabinet.
+  East: `CrossConnectCabinetPatch` (the one next to the console, FXC-1: its glass door opens, F, onto ten jumpers), `CopperPatchRack`, `OdfRackSfp`, `OdfRack`, cabinet. The other three stay shut (FXC-2).
+- The console: the `ConsoleRack`'s drawer is shut until the player uses it (E); it then stands 0.37 m out with its display up, and
+  the player is seated in front of it. Keep the floor in front of it and of the opening cabinet door clear.
 - One cable tray per row (`InfrastructureModels.CableTray`, 0.30 m wide, floor at 2.64 m, x ±2.6) from the last rack north, round a `CableTrayBend` and across the back wall into the console rack's duct;
   closed by `CableTrayEndCap`, hung on `FibreHangers`. Cord bundles of every rack climb in a green conduit to the middle of the tray.
 - Yellow floor lines at x ±0.91 from the door and keep-clear hatching in front of the two back units.
-- Stickers (`T_MeetLabels`: ENTRY-1, CONSOLE, ODF-A, ODF-B, CU-1, FXC-1) on every machine. No meters, desks or shelves.
+- Stickers (`T_MeetLabels`: ENTRY-1, CONSOLE, ODF-A, ODF-B, CU-1, FXC-1, FXC-2) on every machine. No meters, desks or shelves.
 
 ### Storage room (`StorageRoom`)
 

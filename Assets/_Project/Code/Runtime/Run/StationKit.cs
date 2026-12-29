@@ -5,8 +5,8 @@ using UnityEngine.UI;
 namespace ColdShutdown.Runtime
 {
     /// <summary>
-    /// Builds the prototype stations from primitives: a pedestal with a tilted screen and a text on it. The kiosk's pivot is on the floor and its
-    /// forward axis points at the player. Placeholders: the real props come later from the world tools.
+    /// Builds what is left of the prototype stations from primitives: the return-line board, a plate on a wall and the tool bench. Placeholders:
+    /// the real props come later from the world tools.
     /// </summary>
     internal static class StationKit
     {
@@ -15,7 +15,7 @@ namespace ColdShutdown.Runtime
 
         private static readonly Dictionary<(string shader, Color color), Material> Materials = new Dictionary<(string, Color), Material>();
 
-        /// <summary>The label of a kiosk.</summary>
+        /// <summary>A thing with a line of text on it.</summary>
         public readonly struct Kiosk
         {
             public readonly GameObject Root;
@@ -26,47 +26,6 @@ namespace ColdShutdown.Runtime
                 Root = root;
                 Label = label;
             }
-        }
-
-        /// <summary>A kiosk <paramref name="footprint"/> wide and deep and <paramref name="height"/> high, with a box collider the interaction ray hits.</summary>
-        public static Kiosk Create(Transform parent, string name, Vector2 footprint, float height, Color textColor, int fontSize = 34)
-        {
-            var root = new GameObject(name);
-            root.transform.SetParent(parent, false);
-
-            float pedestal = height * 0.62f;
-            Primitive("Pedestal", root.transform, PrimitiveType.Cube, new Vector3(footprint.x, pedestal, footprint.y), new Vector3(0f, pedestal / 2f, 0f),
-                Mat("Universal Render Pipeline/Lit", Body));
-
-            // The screen leans back a little; its pivot is the middle of its lower edge.
-            float screenHeight = height - pedestal;
-            var screen = new GameObject("Screen").transform;
-            screen.SetParent(root.transform, false);
-            screen.localPosition = new Vector3(0f, pedestal, -footprint.y * 0.1f);
-            screen.localRotation = Quaternion.Euler(-18f, 0f, 0f);
-            Primitive("Slab", screen, PrimitiveType.Cube, new Vector3(footprint.x, screenHeight, 0.05f), new Vector3(0f, screenHeight / 2f, 0f),
-                Mat("Universal Render Pipeline/Unlit", ScreenBackground));
-
-            // A canvas is seen correctly from its back (see CLAUDE.md, Terminals), so it faces away from the viewer.
-            var canvasObject = new GameObject("Label", typeof(Canvas));
-            canvasObject.transform.SetParent(screen, false);
-            canvasObject.transform.localPosition = new Vector3(0f, screenHeight / 2f, 0.027f);
-            canvasObject.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-            var canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            var rect = (RectTransform)canvasObject.transform;
-            rect.sizeDelta = new Vector2(footprint.x * 1000f * 0.92f, screenHeight * 1000f * 0.9f);
-            rect.localScale = Vector3.one * 0.001f;
-
-            var label = UiKit.Label(rect, "Text", string.Empty, fontSize, textColor, TextAnchor.MiddleCenter, FontStyle.Bold);
-            UiKit.Stretch(label.rectTransform);
-            label.horizontalOverflow = HorizontalWrapMode.Wrap;
-            label.verticalOverflow = VerticalWrapMode.Truncate;
-
-            var collider = root.AddComponent<BoxCollider>();
-            collider.center = new Vector3(0f, height / 2f, 0f);
-            collider.size = new Vector3(footprint.x, height, footprint.y);
-            return new Kiosk(root, label);
         }
 
         /// <summary>The return-line board of the cooling plant: one dial per aisle, the label under it, a title on top.</summary>

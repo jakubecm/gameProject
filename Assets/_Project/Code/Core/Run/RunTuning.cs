@@ -51,6 +51,17 @@ namespace ColdShutdown.Core
         /// <summary>Rate multiplier added by each wrong disconnect; they stack (1.25, 1.5625, ...).</summary>
         public float WrongDisconnectRateFactor = 1.25f;
 
+        /// <summary>Progress added at once when a customer link is dropped at the cross-connect (0.03 = 3 %).</summary>
+        public float LinkDropJump = 0.03f;
+
+        /// <summary>Rate multiplier after a dropped link; it lasts <see cref="LinkDropSeconds"/> and does not stack.</summary>
+        public float LinkDropRateFactor = 1.15f;
+
+        public float LinkDropSeconds = 60f;
+
+        /// <summary>The jumpers of the cross-connect cabinet the player can pull.</summary>
+        public int PatchJumpers = 10;
+
         // ---- The case ----
 
         /// <summary>Decoy racks in the rogue aisle (hot only because their fans failed).</summary>
@@ -144,6 +155,8 @@ namespace ColdShutdown.Core
             if (ThrottleDurationSeconds < 0f || ThrottleCooldownSeconds < 0f) throw new ArgumentException("Throttle times cannot be negative.");
             if (WrongDisconnectJump < 0f) throw new ArgumentException("WrongDisconnectJump cannot be negative.");
             if (WrongDisconnectRateFactor < 1f) throw new ArgumentException("WrongDisconnectRateFactor must be at least 1.");
+            if (LinkDropJump < 0f || LinkDropSeconds < 0f || LinkDropRateFactor < 1f) throw new ArgumentException("The penalty of a dropped link is not valid.");
+            if (PatchJumpers < 2) throw new ArgumentException("PatchJumpers must be at least 2.");
             if (MinDecoys < 0 || MaxDecoys < MinDecoys) throw new ArgumentException("Decoy counts are not valid.");
             if (MaxDecoys > HallContract.PodRackSlots - 5) throw new ArgumentException("There are not enough racks in an aisle for that many decoys.");
             if (ExtraOpenableRacks < 0) throw new ArgumentException("ExtraOpenableRacks cannot be negative.");

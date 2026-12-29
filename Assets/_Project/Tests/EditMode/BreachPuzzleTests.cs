@@ -184,24 +184,21 @@ namespace ColdShutdown.Tests.EditMode
         }
 
         [Test]
-        public void TheUploadsThrottle_SlowsTheCopyEvenWhileTheSwitchCoolsDown_WithoutStacking()
+        public void TheUploadsThrottle_IsTheSameThrottle_WithTheSameCooldown()
         {
             var tuning = new RunTuning();
-            var clock = new ExfiltrationClock(tuning);
-            Assert.IsTrue(clock.Throttle());
-            clock.Tick(tuning.ThrottleDurationSeconds + 10f);
-            Assert.IsFalse(clock.CanThrottle, "the switch cools down");
-            float cooldown = clock.CooldownRemaining;
+            var run = new RunState(RunCase.Create(RunTestHalls.MapHall, 3, tuning));
+            run.Begin();
+            Assert.IsTrue(run.ThrottleByUpload());
+            Assert.IsTrue(run.Clock.IsThrottled);
+            Assert.Greater(run.Clock.CooldownRemaining, 0f, "it starts the switch's cooldown");
+            Assert.IsFalse(run.Throttle(), "so the cross-connect cannot throttle now");
 
-            Assert.IsTrue(clock.ThrottleByUpload());
-            Assert.IsTrue(clock.IsThrottled);
-            Assert.AreEqual(tuning.ThrottleDurationSeconds, clock.ThrottleRemaining, 1e-4f);
-            Assert.AreEqual(cooldown, clock.CooldownRemaining, 1e-4f, "the switch's cooldown is left alone");
-
-            clock.Tick(20f);
-            clock.ThrottleByUpload();
-            Assert.AreEqual(tuning.ThrottleDurationSeconds, clock.ThrottleRemaining, 1e-4f, "not 100 s");
-            Assert.AreEqual(tuning.ThrottleRateMultiplier, clock.RateMultiplier, 1e-4f, "not half of a half");
+            run.Tick(tuning.ThrottleDurationSeconds + 10f);
+            Assert.IsFalse(run.ThrottleByUpload(), "and the sequence does nothing while it cools down");
+            Assert.IsFalse(run.Clock.IsThrottled);
+            run.Tick(tuning.ThrottleCooldownSeconds);
+            Assert.IsTrue(run.ThrottleByUpload());
         }
     }
 }

@@ -44,6 +44,7 @@ namespace ColdShutdown.Runtime
         private IrThermometer thermometer;
         private ClampProbe clamp;
         private RenderTexture diagramPhoto;
+        private float traceLockedUntil;
         private RunCase runCase;
         private RunState state;
         private int? pendingSeed;
@@ -75,6 +76,15 @@ namespace ColdShutdown.Runtime
         public PlaceholderMinigamePanel Panel => panel;
 
         public IrThermometer Thermometer => thermometer;
+
+        /// <summary>The network room's console, once the level is built.</summary>
+        public ConsoleTerminal Console { get; internal set; }
+
+        /// <summary>True once the trace has found the hall row.</summary>
+        public bool TraceSolved => state != null && state.Log.TraceRow.HasValue;
+
+        /// <summary>Seconds the console's Trace stays locked after a failed try.</summary>
+        public float TraceLockSecondsLeft => Mathf.Max(0f, traceLockedUntil - Now);
 
         /// <summary>The clamp meter on a cable of the switchgear.</summary>
         public ClampProbe Clamp => clamp;
@@ -144,9 +154,11 @@ namespace ColdShutdown.Runtime
         public bool ClockFrozen { get; set; }
 
         /// <summary>
-        /// True while a panel of the run or the tablet is open, and in the frame it closed: <see cref="GameFlow"/> then leaves Escape alone.
+        /// True while a panel of the run or the tablet is open (or in the frame it closed) or the player sits at the console: <see cref="GameFlow"/> then
+        /// leaves Escape alone.
         /// </summary>
-        public bool ConsumesEscape => uiDepth > 0 || escapeFrame == Time.frameCount || (tablet != null && (tablet.IsUp || tablet.ConsumedEscape));
+        public bool ConsumesEscape => uiDepth > 0 || escapeFrame == Time.frameCount || (tablet != null && (tablet.IsUp || tablet.ConsumedEscape))
+            || (Console != null && Console.IsInUse);
 
         /// <summary>A new run was prepared (a level was built): the briefing is next.</summary>
         public event Action<RunState> RunPrepared;
@@ -238,6 +250,8 @@ namespace ColdShutdown.Runtime
             hallRacks.Clear();
             rackIds.Clear();
             cablesRead.Clear();
+            traceLockedUntil = 0f;
+            Console = null;
             clamp.Release();
             ForgetPhoto();
             state = null;
@@ -358,7 +372,26 @@ namespace ColdShutdown.Runtime
         /// <summary>A rack was disconnected. Returns true when it was the rogue rack (the run is won).</summary>
         public bool Disconnect(RackId rack) => IsPlaying && state.Disconnect(rack);
 
-        public bool Throttle() => IsPlaying && state.Throttle();
+        /// <summary>A jumper of the patch cabinet is pulled: says what it did.</summary>
+        public JumperPull PullJumper(int jumper)
+        {
+            if (!IsPlaying) return JumperPull.Nothing;
+
+            var result = state.PullJumper(jumper);
+            // A drop can end the run; then the end screen speaks.
+            if (result == JumperPull.Throttled) overlay.Toast(texts.jumperThrottled, 6f);
+            else if (result == JumperPull.Dropped && IsPlaying) overlay.Toast(texts.jumperDropped, 6f);
+            return result;
+        }
+
+        /// <summary>The console's trace ended: solved gives the hall row, failed locks it for a while.</summary>
+        public void FinishTrace(MinigameResult result)
+        {
+            if (!IsPlaying || TraceSolved || TraceLockSecondsLeft > 0f) return;
+
+            if (result.Success) ReportClue(runCase.CreateHallRowClue());
+            else traceLockedUntil = Now + runCase.Tuning.StationLockSeconds;
+        }
 
         /// <summary>Sends a line of the Case log to Dispatch and brings the Chat to the front. False if it was sent before.</summary>
         public bool SendFact(CaseFacts.Entry entry)
@@ -381,11 +414,13 @@ namespace ColdShutdown.Runtime
             if (!tablet.IsUp) return false;
 
             var upload = state.OpenUpload(rack);
+            bool sent = false;
             string throttled = RunTexts.Fill(texts.uploadThrottled, "seconds", Mathf.RoundToInt(runCase.Tuning.ThrottleDurationSeconds).ToString());
             tablet.Tablet.OpenLink(rack.ToString(), upload,
                 () =>
                 {
-                    if (state.ThrottleByUpload()) overlay.Toast(throttled, 5f);
+                    sent = state.ThrottleByUpload();
+                    overlay.Toast(sent ? throttled : texts.uploadThrottleBusy, 5f);
                 },
                 result =>
                 {
@@ -394,7 +429,7 @@ namespace ColdShutdown.Runtime
                     {
                         string access = RunTexts.Fill(texts.linkAccess, "rack", rack.ToString());
                         // Both went through at once: the one message says both.
-                        overlay.Toast(upload.ThrottleDone ? access + "\n" + throttled : access, 6f);
+                        overlay.Toast(sent ? access + "\n" + throttled : access, 6f);
                     }
                     else chat?.LinkFailed(rack);
                     done?.Invoke(result);
@@ -506,6 +541,7 @@ namespace ColdShutdown.Runtime
 
         private void OnStateEnded(RunSummary summary)
         {
+            if (Console != null) Console.LeaveNow();
             ResetUi();
             RunEnded?.Invoke(summary);
         }
@@ -563,7 +599,8 @@ namespace ColdShutdown.Runtime
             if (runCase == null) return "No run.";
             string decoys = string.Join(", ", runCase.Decoys.Select(rack => rack.ToString()));
             return $"Seed {runCase.Seed}\nRogue rack: {runCase.RogueRack}\nRelay node: {runCase.RelayNode} (hot aisle {runCase.RelayAisle})\n" +
-                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nCables: " +
+                   $"Decoys: {decoys}\nStream jumper: {(state.Patch.Carrier < 0 ? "none (switch cooling down)" : (state.Patch.Carrier + 1).ToString())} " +
+                   $"(rhythm {runCase.StreamRhythm})\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nCables: " +
                    string.Join(", ", Enumerable.Range(1, runCase.Wiring.Count).Select(cable => $"{cable}={runCase.Wiring.NodeOfCable(cable).Code}")) +
                    $"\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}\n" +
                    $"Candidates: {string.Join(", ", state.Candidates.Nodes.Select(node => node.Code))} | aisles {state.Candidates.Aisles.Count}" +
@@ -575,12 +612,17 @@ namespace ColdShutdown.Runtime
             if (IsPlaying) state.AddExfiltration(amount);
         }
 
-        /// <summary>Solves the placeholder minigame that is open (the panel's or the tablet's Link), if any. Returns false when none is open.</summary>
+        /// <summary>Solves the minigame that is open (the panel's, the tablet's Link or the console's Trace), if any. Returns false when none is open.</summary>
         public bool DebugSolvePlaceholder()
         {
             if (tablet != null && tablet.Tablet.Link.IsConnected)
             {
                 tablet.Tablet.Link.Solve();
+                return true;
+            }
+            if (Console != null && Console.IsInUse && Console.Desktop.IsOpen(Console.Trace))
+            {
+                Console.Trace.Finish(true);
                 return true;
             }
             if (!panel.IsOpen) return false;

@@ -125,6 +125,43 @@ namespace ColdShutdown.Tests.EditMode
         }
 
         [Test]
+        public void ADroppedLink_JumpsALittle_AndSpeedsTheCopyUpForAWhile_WithoutStacking()
+        {
+            var tuning = new RunTuning();
+            var clock = new ExfiltrationClock(tuning);
+            clock.LinkDrop();
+            Assert.AreEqual(1, clock.LinkDrops);
+            Assert.AreEqual(tuning.LinkDropJump, clock.Progress, 1e-5f);
+            Assert.AreEqual(tuning.LinkDropRateFactor, clock.RateMultiplier, 1e-5f);
+            clock.Tick(10f);
+            clock.LinkDrop();
+            Assert.AreEqual(tuning.LinkDropRateFactor, clock.RateMultiplier, 1e-5f, "the effect does not stack");
+            Assert.AreEqual(tuning.LinkDropSeconds, clock.LinkDropRemaining, 1e-4f, "but starts again");
+
+            float before = clock.Progress;
+            clock.Tick(tuning.LinkDropSeconds + 40f);
+            float expected = (tuning.LinkDropSeconds * tuning.LinkDropRateFactor + 40f) / tuning.BaseDurationSeconds;
+            Assert.AreEqual(expected, clock.Progress - before, 1e-5f, "then the base rate again");
+            Assert.AreEqual(1f, clock.RateMultiplier, 1e-5f);
+        }
+
+        [Test]
+        public void SecondsLeft_CountsAThrottleAndADroppedLinkTogether()
+        {
+            var clock = new ExfiltrationClock();
+            clock.Throttle();
+            clock.LinkDrop();
+            float left = clock.SecondsLeft;
+            float ticked = 0f;
+            while (!clock.IsComplete)
+            {
+                clock.Tick(0.5f);
+                ticked += 0.5f;
+            }
+            Assert.AreEqual(left, ticked, 1f);
+        }
+
+        [Test]
         public void WrongDisconnect_JumpsEightPercentAndSpeedsTheCopyUp()
         {
             var clock = new ExfiltrationClock();

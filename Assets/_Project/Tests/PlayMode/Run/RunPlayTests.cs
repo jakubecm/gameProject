@@ -110,19 +110,14 @@ namespace ColdShutdown.Tests.PlayMode.Run
             director.ReadCable(runCase.Wiring.CableOf(runCase.RelayNode));
             Assert.IsTrue(director.State.Clues.Any(clue => clue is PowerClue));
 
-            // Network room: the Trace station gives the row. A failure locks it.
-            var trace = Object.FindAnyObjectByType<TraceStation>();
-            trace.Interact(null);
-            Assert.IsTrue(director.Panel.IsOpen);
-            director.Panel.Fail();
-            Assert.IsTrue(trace.IsLocked, "a failed minigame locks the station");
-            trace.Interact(null);
-            Assert.IsFalse(director.Panel.IsOpen, "a locked station does nothing");
-            Assert.IsTrue(trace.LockSecondsLeft > runCase.Tuning.StationLockSeconds - 1f);
+            // Network room: the console's trace gives the row (walking up to the console is NetworkRoomPlayTests). A failure locks it.
+            director.FinishTrace(new MinigameResult("trace", false, 1));
+            Assert.Greater(director.TraceLockSecondsLeft, runCase.Tuning.StationLockSeconds - 1f, "a failed trace locks it");
+            director.FinishTrace(new MinigameResult("trace", true, 1));
+            Assert.IsFalse(director.State.Clues.Any(clue => clue is HallRowClue), "not while it is locked");
             director.State.Tick(runCase.Tuning.StationLockSeconds + 1f);
-            Assert.IsFalse(trace.IsLocked, "the lock ends after its time");
-            trace.Interact(null);
-            director.DebugSolvePlaceholder();
+            Assert.AreEqual(0f, director.TraceLockSecondsLeft, "the lock ends after its time");
+            director.FinishTrace(new MinigameResult("trace", true, 1));
             Assert.IsTrue(director.State.Clues.Any(clue => clue is HallRowClue));
 
             // Cooling plant: one E on the return-line board reads all twelve lines into the notes and gives the aisle clue.
@@ -320,8 +315,8 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             yield return null;
-            var stations = Object.FindObjectsByType<MonoBehaviour>().Where(b => b is RunStation && !(b is RackStation) && !(b is ToolPickup) || b is UplinkDisplay).ToArray();
-            Assert.AreEqual(4, stations.Length, "three stations (the return-line board among them) and the uplink display");
+            var stations = Object.FindObjectsByType<MonoBehaviour>().Where(b => b is RunStation && !(b is RackStation) && !(b is ToolPickup)).ToArray();
+            Assert.AreEqual(1, stations.Length, "the return-line board is the one station still made at run time");
 
             foreach (var behaviour in stations)
             {
@@ -387,8 +382,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             var stations = Object.FindObjectsByType<RunStation>().Where(station => !(station is RackStation) && !(station is ToolPickup)).ToArray();
-            Assert.AreEqual(3, stations.Length, "Trace, throttle and the return-line board (the uplink is a display, not a station)");
-            Assert.AreEqual(1, Object.FindObjectsByType<UplinkDisplay>().Length);
+            Assert.AreEqual(1, stations.Length, "the return-line board; the network room uses its own console and cabinet");
             foreach (var station in stations)
             {
                 var local = station.transform.localPosition;

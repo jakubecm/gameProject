@@ -45,13 +45,10 @@
   "uploadThrottled": "Throttle sent: the copy runs at half speed for {seconds} s.",
   "breachLockedMessage": "The management port refused the connection. It stays locked for a while.",
 
-  "traceLabel": "TRACE",
-  "tracePrompt": "Trace the outgoing stream",
   "traceTitle": "TRACE",
   "traceDescription": "Follow the outgoing stream back through the switches.",
-  "traceDoneLabel": "Trace complete",
-  "traceDonePrompt": "Trace complete: row {row}",
-  "traceLockedMessage": "The trace lost the stream. Try again later.",
+  "traceDoneLabel": "Trace complete: the stream leaves the hall through row {row}.",
+  "traceLockedMessage": "The trace lost the stream. Try again in {seconds} s.",
   "hallRowClue": "The outgoing stream leaves the hall through row {row}. The rogue node is in row {row}.",
   "powerClue": "Cables {first} and {second} draw far more current than the rest. One of them runs the AI, the other only relays its traffic.",
 
@@ -73,14 +70,9 @@
   "toolClampHint": "Clamp meter taken. In the power room open a breaker door (F), look at the cable and hold E. [2] puts it away.",
   "toolBenchLabel": "TOOLS\nnight shift",
 
-  "uplinkLabel": "UPLINK",
-  "uplinkLine": "Copy progress {percent} %",
-  "throttleLabel": "THROTTLE",
-  "throttlePrompt": "Throttle the uplink",
   "throttleReady": "ready",
   "throttleActive": "throttled, {seconds} s",
   "throttleCooldown": "cooling down, {seconds} s",
-  "throttleMessage": "The uplink is throttled. The copy runs at half speed for a while.",
 
 
   "breakerName": "Q{number}",
@@ -101,6 +93,19 @@
   "casePhoto": "Photo: wiring diagram",
   "casePhotoHint": "Click the photo to enlarge it, click again to go back.",
   "meterPanelTitle": "FEEDER LOAD  ·  ALL NOMINAL",
+
+  "consolePrompt": "Use the console",
+  "uplinkTitle": "Uplink",
+  "uplinkCopy": "COPY  {percent} %",
+  "uplinkGraphLabel": "Outgoing traffic, last 12 seconds",
+  "uplinkDrops": "Customer links dropped: {count}",
+  "patchDoorOpenPrompt": "Open the cabinet door",
+  "patchDoorClosePrompt": "Close the cabinet door",
+  "jumperPrompt": "Hold: pull jumper {number}",
+  "jumperOutPrompt": "Jumper {number}: pulled",
+  "jumperThrottled": "That was the stream. The copy runs at half speed for a while.",
+  "jumperDropped": "A customer link went down. The AI noticed: the copy speeds up.",
+  "uploadThrottleBusy": "The switch is cooling down: the throttle sequence did nothing.",
 
   "tabletCaseTitle": "Case",
   "tabletStatusTitle": "Status",
