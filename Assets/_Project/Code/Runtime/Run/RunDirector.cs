@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using ColdShutdown.Core;
 using UnityEngine;
@@ -41,12 +42,14 @@ namespace ColdShutdown.Runtime
         private DispatchChat chat;
         private readonly ITopicMemory topicMemory = new FileTopicMemory();
         private IrThermometer thermometer;
+        private ClampProbe clamp;
+        private RenderTexture diagramPhoto;
         private RunCase runCase;
         private RunState state;
         private int? pendingSeed;
         private int uiDepth;
         private int escapeFrame = -1;
-        private readonly HashSet<HallNode> feedersRead = new HashSet<HallNode>();
+        private readonly HashSet<int> cablesRead = new HashSet<int>();
         private readonly Dictionary<RackId, Rack> hallRacks = new Dictionary<RackId, Rack>();
         private readonly Dictionary<Rack, RackId> rackIds = new Dictionary<Rack, RackId>();
 
@@ -72,6 +75,12 @@ namespace ColdShutdown.Runtime
         public PlaceholderMinigamePanel Panel => panel;
 
         public IrThermometer Thermometer => thermometer;
+
+        /// <summary>The clamp meter on a cable of the switchgear.</summary>
+        public ClampProbe Clamp => clamp;
+
+        /// <summary>The player's photo of the wiring diagram, or null.</summary>
+        public Texture DiagramPhoto => diagramPhoto;
 
         /// <summary>The service tablet in the player's hands, or null before there is a player.</summary>
         public HeldTablet Tablet => tablet;
@@ -157,6 +166,9 @@ namespace ColdShutdown.Runtime
             thermometer = new GameObject("IR Thermometer").AddComponent<IrThermometer>();
             thermometer.transform.SetParent(transform, false);
             thermometer.Init(this);
+            clamp = new GameObject("Clamp Probe").AddComponent<ClampProbe>();
+            clamp.transform.SetParent(transform, false);
+            clamp.Init(this);
         }
 
         private void OnEnable()
@@ -225,7 +237,9 @@ namespace ColdShutdown.Runtime
             }
             hallRacks.Clear();
             rackIds.Clear();
-            feedersRead.Clear();
+            cablesRead.Clear();
+            clamp.Release();
+            ForgetPhoto();
             state = null;
             runCase = null;
             chat = null;
@@ -390,18 +404,43 @@ namespace ColdShutdown.Runtime
         }
 
         /// <summary>
-        /// The clamp meter on a node's feeder: the reading in amperes. Reading both high feeders gives the power clue.
+        /// The clamp meter settled on a cable: the reading goes to the tablet's log. Having read both high cables gives the power clue.
         /// </summary>
-        public float ReadFeeder(HallNode node)
+        public float ReadCable(int cable)
         {
-            float amps = runCase.GetFeederAmps(node);
-            feedersRead.Add(node);
-            state.Log.RecordFeeder(node, amps);
-            if (feedersRead.Contains(runCase.RogueNode) && feedersRead.Contains(runCase.RelayNode)) ReportClue(runCase.CreatePowerClue());
+            float amps = runCase.GetCableAmps(cable);
+            cablesRead.Add(cable);
+            state.Log.RecordCable(cable, amps);
+            overlay.Toast(RunTexts.Fill(texts.cableReading, "cable", cable.ToString(CultureInfo.InvariantCulture),
+                "amps", amps.ToString("0", CultureInfo.InvariantCulture)), 5f);
+            var wiring = runCase.Wiring;
+            if (cablesRead.Contains(wiring.CableOf(runCase.RogueNode)) && cablesRead.Contains(wiring.CableOf(runCase.RelayNode)))
+            {
+                ReportClue(runCase.CreatePowerClue());
+            }
             return amps;
         }
 
-        public bool HasReadFeeder(HallNode node) => feedersRead.Contains(node);
+        public bool HasReadCable(int cable) => cablesRead.Contains(cable);
+
+        /// <summary>The tablet photographs the wiring diagram: the Case app shows the picture from now on.</summary>
+        public void TakeDiagramPhoto(WiringDiagram diagram)
+        {
+            if (!IsPlaying || diagram == null) return;
+
+            ForgetPhoto();
+            diagramPhoto = diagram.Photograph();
+            state.Log.RecordDiagramPhoto();
+            overlay.Toast(texts.diagramSaved, 5f);
+        }
+
+        private void ForgetPhoto()
+        {
+            if (diagramPhoto == null) return;
+            diagramPhoto.Release();
+            Destroy(diagramPhoto);
+            diagramPhoto = null;
+        }
 
         /// <summary>
         /// The return-line board: reads all twelve return lines into the tablet's log and gives the aisle clue (the two aisles that run hot).
@@ -437,7 +476,11 @@ namespace ColdShutdown.Runtime
                 case HallRowClue row:
                     return RunTexts.Fill(texts.hallRowClue, "row", row.Row.ToString());
                 case PowerClue power:
-                    return RunTexts.Fill(texts.powerClue, "first", power.First.Code, "second", power.Second.Code);
+                    // The player sees cables, never nodes: matching them to the diagram is their job.
+                    int one = runCase.Wiring.CableOf(power.First);
+                    int other = runCase.Wiring.CableOf(power.Second);
+                    return RunTexts.Fill(texts.powerClue, "first", Math.Min(one, other).ToString(CultureInfo.InvariantCulture),
+                        "second", Math.Max(one, other).ToString(CultureInfo.InvariantCulture));
                 case AisleClue aisle:
                     return RunTexts.Fill(texts.aisleClue, "first", aisle.First.Code, "second", aisle.Second.Code);
                 default:
@@ -520,7 +563,9 @@ namespace ColdShutdown.Runtime
             if (runCase == null) return "No run.";
             string decoys = string.Join(", ", runCase.Decoys.Select(rack => rack.ToString()));
             return $"Seed {runCase.Seed}\nRogue rack: {runCase.RogueRack}\nRelay node: {runCase.RelayNode} (hot aisle {runCase.RelayAisle})\n" +
-                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}\n" +
+                   $"Decoys: {decoys}\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nCables: " +
+                   string.Join(", ", Enumerable.Range(1, runCase.Wiring.Count).Select(cable => $"{cable}={runCase.Wiring.NodeOfCable(cable).Code}")) +
+                   $"\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}\n" +
                    $"Candidates: {string.Join(", ", state.Candidates.Nodes.Select(node => node.Code))} | aisles {state.Candidates.Aisles.Count}" +
                    (state.Candidates.IsSingleAisle ? $" ({state.Candidates.SingleAisle})" : string.Empty);
         }

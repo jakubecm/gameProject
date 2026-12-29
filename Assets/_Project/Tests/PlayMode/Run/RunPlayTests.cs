@@ -103,13 +103,11 @@ namespace ColdShutdown.Tests.PlayMode.Run
             yield return StartRun();
             var runCase = director.Case;
 
-            // Power room: the two feeders that draw far too much give the power clue, a single one does not.
-            var feeders = Object.FindObjectsByType<FeederStation>().ToDictionary(feeder => feeder.Node);
-            Assert.AreEqual(runCase.Nodes.Count, feeders.Count);
+            // Power room: the two cables that draw far too much give the power clue, a single one does not. Clamping is PowerRoomPlayTests.
             director.GiveAllTools(); // fetching them is ToolPlayTests; the last one, the clamp meter, is in the hand
-            feeders[runCase.RogueNode].Interact(null);
+            director.ReadCable(runCase.Wiring.CableOf(runCase.RogueNode));
             Assert.AreEqual(0, director.State.Clues.Count);
-            feeders[runCase.RelayNode].Interact(null);
+            director.ReadCable(runCase.Wiring.CableOf(runCase.RelayNode));
             Assert.IsTrue(director.State.Clues.Any(clue => clue is PowerClue));
 
             // Network room: the Trace station gives the row. A failure locks it.
@@ -145,7 +143,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
             string log = CaseApp.BuildLog(director.Texts, director.State.Log);
             StringAssert.Contains("Return line " + runCase.RogueRack.AisleId.Code, log, "the raw reading is logged");
             StringAssert.Contains("Trace: row " + runCase.RogueNode.Row, log);
-            StringAssert.Contains("Feeder " + runCase.RelayNode.Code, log);
+            StringAssert.Contains($"Cable {runCase.Wiring.CableOf(runCase.RelayNode)}:", log);
 
             // A decoy: a wrong disconnect, the copy jumps.
             float before = director.State.Exfiltration;
@@ -322,8 +320,8 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             yield return null;
-            var stations = Object.FindObjectsByType<MonoBehaviour>().Where(b => b is RunStation && !(b is RackStation) && !(b is ToolPickup) || b is UplinkDisplay || b is PowerPanelDisplay).ToArray();
-            Assert.AreEqual(11, stations.Length, "nine stations (the return-line board among them) and the two displays");
+            var stations = Object.FindObjectsByType<MonoBehaviour>().Where(b => b is RunStation && !(b is RackStation) && !(b is ToolPickup) || b is UplinkDisplay).ToArray();
+            Assert.AreEqual(4, stations.Length, "three stations (the return-line board among them) and the uplink display");
 
             foreach (var behaviour in stations)
             {
@@ -389,9 +387,8 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             var stations = Object.FindObjectsByType<RunStation>().Where(station => !(station is RackStation) && !(station is ToolPickup)).ToArray();
-            Assert.AreEqual(9, stations.Length, "Trace, throttle, six feeders and the return-line board (the uplink and the panel are displays, not stations)");
+            Assert.AreEqual(3, stations.Length, "Trace, throttle and the return-line board (the uplink is a display, not a station)");
             Assert.AreEqual(1, Object.FindObjectsByType<UplinkDisplay>().Length);
-            Assert.AreEqual(1, Object.FindObjectsByType<PowerPanelDisplay>().Length);
             foreach (var station in stations)
             {
                 var local = station.transform.localPosition;

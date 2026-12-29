@@ -26,6 +26,8 @@ namespace ColdShutdown.Runtime
         private DesktopTheme theme;
         private RectTransform logContent;
         private string logShown;
+        private RectTransform window;
+        private GameObject enlarged;
 
         private const float LogWidth = 560f;
 
@@ -47,6 +49,8 @@ namespace ColdShutdown.Runtime
         public void Build(RectTransform content, DesktopTheme look)
         {
             theme = look;
+            window = content;
+            enlarged = null;
             aisleButtons.Clear();
             var texts = director.Texts;
 
@@ -174,14 +178,18 @@ namespace ColdShutdown.Runtime
             var texts = director.Texts;
             var entries = CaseFacts.From(texts, log);
             var chat = director.Chat;
-            string signature = string.Join("\n", entries.Select(entry => entry.Line + (chat != null && chat.WasSent(entry.Fact.Key) ? "*" : string.Empty)));
+            var photo = log.HasDiagramPhoto ? director.DiagramPhoto : null;
+            string signature = string.Join("\n", entries.Select(entry => entry.Line + (chat != null && chat.WasSent(entry.Fact.Key) ? "*" : string.Empty)))
+                + (photo != null ? "\nphoto " + photo.GetEntityId() : string.Empty);
             if (signature == logShown) return;
             logShown = signature;
 
             for (int i = logContent.childCount - 1; i >= 0; i--) UiFactory.Dispose(logContent.GetChild(i).gameObject);
 
             float y = 4f;
-            if (entries.Count == 0)
+            if (photo != null) y = DrawPhoto(photo, y);
+
+            if (entries.Count == 0 && photo == null)
             {
                 var empty = UiFactory.Text("Empty", logContent, texts.logEmpty, theme.bodySize, theme.mutedText, TextAnchor.UpperLeft);
                 UiFactory.Place(empty.rectTransform, UiFactory.TopLeft, new Vector2(10f, -y), new Vector2(LogWidth - 20f, 30f));
@@ -222,6 +230,55 @@ namespace ColdShutdown.Runtime
             logContent.sizeDelta = new Vector2(0f, y + 6f);
         }
 
+        // The photo of the wiring diagram: a picture to read, not lines of text. A click enlarges it over the whole window.
+        private float DrawPhoto(Texture photo, float y)
+        {
+            var texts = director.Texts;
+            var title = UiFactory.Text("PhotoTitle", logContent, texts.casePhoto, theme.bodySize, theme.bodyText, TextAnchor.MiddleLeft, FontStyle.Bold);
+            UiFactory.Place(title.rectTransform, UiFactory.TopLeft, new Vector2(10f, -y), new Vector2(LogWidth - 20f, 28f));
+            y += 30f;
+
+            float width = LogWidth - 20f;
+            float height = width * photo.height / photo.width;
+            var thumbnail = Picture("Photo", logContent, photo);
+            UiFactory.Place(thumbnail.rectTransform, UiFactory.TopLeft, new Vector2(10f, -y), new Vector2(width, height));
+            thumbnail.gameObject.AddComponent<Button>().onClick.AddListener(() => Enlarge(photo));
+            y += height + 6f;
+
+            var hint = UiFactory.Text("PhotoHint", logContent, texts.casePhotoHint, theme.smallSize, theme.mutedText, TextAnchor.UpperLeft);
+            UiFactory.Place(hint.rectTransform, UiFactory.TopLeft, new Vector2(10f, -y), new Vector2(width, 22f));
+            return y + 34f;
+        }
+
+        private void Enlarge(Texture photo)
+        {
+            CloseEnlarged();
+            var backdrop = UiFactory.Image("Enlarged", window, new Color(0f, 0f, 0f, 0.92f));
+            UiFactory.Fill(backdrop.rectTransform);
+            backdrop.gameObject.AddComponent<Button>().onClick.AddListener(CloseEnlarged);
+
+            var picture = Picture("Picture", backdrop.transform, photo);
+            picture.raycastTarget = false;
+            var space = window.rect.size - new Vector2(20f, 20f);
+            float scale = Mathf.Min(space.x / photo.width, space.y / photo.height);
+            UiFactory.Place(picture.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(photo.width, photo.height) * scale);
+            enlarged = backdrop.gameObject;
+        }
+
+        private void CloseEnlarged()
+        {
+            if (enlarged != null) UiFactory.Dispose(enlarged);
+            enlarged = null;
+        }
+
+        private static RawImage Picture(string name, Transform parent, Texture texture)
+        {
+            var rect = UiFactory.Rect(name, parent);
+            var image = rect.gameObject.AddComponent<RawImage>();
+            image.texture = texture;
+            return image;
+        }
+
         /// <summary>The recorded facts as lines, grouped by where they come from.</summary>
         public static string BuildLog(RunTexts texts, RunLog log)
         {
@@ -236,6 +293,8 @@ namespace ColdShutdown.Runtime
             aisleButtons.Clear();
             logContent = null;
             logShown = null;
+            window = null;
+            enlarged = null;
         }
 
         public void Suspended()

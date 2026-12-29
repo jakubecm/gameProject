@@ -62,7 +62,11 @@ namespace ColdShutdown.Tests.EditMode.Run
             StringAssert.Contains("{rack}", texts.linkAccess);
             StringAssert.StartsWith("00:35", texts.briefingParagraphs[0], "the night begins at the time the screens show");
             StringAssert.Contains("{row}", texts.logTrace);
+            StringAssert.Contains("{cable}", texts.logFeeder);
             StringAssert.Contains("{amps}", texts.logFeeder);
+            StringAssert.Contains("{cable}", texts.chatFeeder);
+            StringAssert.Contains("{node}", texts.diagramDestination);
+            StringAssert.Contains("{number}", texts.breakerName);
             StringAssert.Contains("{aisle}", texts.logReturnLine);
             StringAssert.Contains("{temperature}", texts.logReturnLine);
             StringAssert.Contains("{rack}", texts.logRack);
@@ -70,7 +74,9 @@ namespace ColdShutdown.Tests.EditMode.Run
             StringAssert.Contains("{fans}", texts.logRackInspection);
             StringAssert.Contains("{load}", texts.logRackInspection);
             StringAssert.Contains("{percent}", texts.uplinkLine);
-            StringAssert.Contains("{amps}", texts.feederReading);
+            StringAssert.Contains("{cable}", texts.cableReading);
+            StringAssert.Contains("{amps}", texts.cableReading);
+            StringAssert.DoesNotContain("{node}", texts.powerClue, "the player sees cables, not nodes");
             StringAssert.Contains("{seconds}", texts.stationLockedPrompt);
             StringAssert.Contains("{prompt}", texts.stationLockedPrompt);
             foreach (var message in texts.wrongDisconnectMessages) StringAssert.Contains("{rack}", message);

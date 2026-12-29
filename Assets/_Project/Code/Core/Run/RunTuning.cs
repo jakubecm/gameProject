@@ -97,6 +97,12 @@ namespace ColdShutdown.Core
         /// <summary>The rogue node and the relay node both read in this band, independently, so they cannot be ranked.</summary>
         public ValueRange HighFeederAmps = new ValueRange(140f, 170f);
 
+        /// <summary>How long the clamp meter must stay on a cable until its reading stands still (seconds; drawn per cable).</summary>
+        public ValueRange ClampSettleSeconds = new ValueRange(2f, 3f);
+
+        /// <summary>How near the player must stand to a cable to clamp it, in metres along the floor.</summary>
+        public float ClampReach = 1f;
+
         // ---- What a rack shows: front temperature in degrees Celsius ----
 
         public ValueRange NormalRackTemperature = new ValueRange(24f, 28f);
@@ -147,6 +153,8 @@ namespace ColdShutdown.Core
             }
             if (NormalReturnLineTemperature.Max >= HotReturnLineTemperature.Min) throw new ArgumentException("The normal and the hot return-line bands overlap.");
             if (StationLockSeconds < 0f || NetworkCutSeconds < 0f || PowerCutSeconds < 0f) throw new ArgumentException("Station times cannot be negative.");
+            if (ClampSettleSeconds.Min <= 0f) throw new ArgumentException("ClampSettleSeconds must be above zero.");
+            if (ClampReach <= 0f) throw new ArgumentException("ClampReach must be above zero.");
             BreachEasy.Validate();
             BreachNormal.Validate();
             BreachHard.Validate();

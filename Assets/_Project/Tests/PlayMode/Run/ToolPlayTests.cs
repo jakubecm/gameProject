@@ -173,15 +173,15 @@ namespace ColdShutdown.Tests.PlayMode.Run
         }
 
         [UnityTest]
-        public IEnumerator Feeders_AndTheThermometer_NeedTheirToolInTheHand()
+        public IEnumerator Cables_AndTheThermometer_NeedTheirToolInTheHand()
         {
             yield return StartRun();
-            var runCase = director.Case;
-            var feeder = Object.FindObjectsByType<FeederStation>().Single(station => station.Node == runCase.RogueNode);
+            // The clamping itself is PowerRoomPlayTests: here only what a cable says, from across the building.
+            var cable = Object.FindObjectsByType<FeederCable>().Single(line => line.Number == 1);
 
-            StringAssert.Contains("need", feeder.Prompt);
-            feeder.Interact(null);
-            Assert.AreEqual(0, director.State.Log.Feeders.Count, "nothing to clamp it with");
+            StringAssert.Contains("need", cable.Prompt);
+            cable.Interact(null);
+            Assert.AreEqual(0, director.State.Log.Cables.Count, "nothing to clamp it with");
 
             // T does nothing with empty hands.
             InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.T));
@@ -207,21 +207,19 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsFalse(director.Thermometer.IsReading);
 
             Pickup(ToolKind.ClampMeter).Interact(null);
-            StringAssert.Contains("Clamp feeder", feeder.Prompt);
+            StringAssert.Contains("step closer", cable.Prompt);
 
             // Put away, then taken out again by its number.
             yield return Tap(Key.Digit2);
             Assert.IsNull(director.State.Tools.Held);
             Assert.IsNull(director.Hands.Shown);
-            StringAssert.Contains("take out", feeder.Prompt);
-            feeder.Interact(null);
-            Assert.AreEqual(0, director.State.Log.Feeders.Count);
+            StringAssert.Contains("take out", cable.Prompt);
 
             yield return Tap(Key.Digit1);
             Assert.AreEqual(ToolKind.IrThermometer, director.State.Tools.Held);
             yield return Tap(Key.Digit2);
-            feeder.Interact(null);
-            Assert.AreEqual(1, director.State.Log.Feeders.Count);
+            cable.Interact(null);
+            Assert.AreEqual(0, director.State.Log.Cables.Count, "not from here");
 
             // The tablet takes both hands: the tool is out of sight and the number keys do nothing until it is away.
             yield return Tap(Key.Tab);

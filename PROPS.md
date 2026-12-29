@@ -121,9 +121,9 @@ painted floor lines and hatching; conduits (painted tube, chrome rosette).
 | Prop | Model | Used |
 |---|---|---|
 | `Transformer` [Power] | cast-resin transformer in enclosure 2.0 x 2.2 x 1.2: louvers, inspection window (core + 3 coils), control panel (LCD: transformer, winding temperature, load), rating plate, HV warning, cable duct to the ceiling | power room (2) |
-| `Switchgear` [Power] | LV switchgear 0.8 x 2.2 x 0.6: instrument door with control panel (LCD: board voltage, frequency, current), 3 breaker doors (molded-case breaker, rotary knob), busbar duct up; green (on) and red (off) pilot lamps, both lit LEDs; no meters | power room (2) |
+| `Switchgear` [Power] | LV switchgear 0.8 x 2.2 x 0.6 with three breaker compartments (doors on hinges, `BreakerDoor`, F: louvre, rotary breaker handle, green and red pilot lamps, lever lock) and behind each a moulded-case breaker, busbar stubs and one outgoing cable with a tag; instrument door with the paper for the wiring diagram; busbar duct up. Root component `SwitchgearCabinet`; box colliders for walls and shelves only, so the view reaches into an open compartment. Numbers, names and the diagram are written by the run, so both sections are one prop; no meters | power room (2) |
 | `UpsCabinet` [Power] | UPS 0.6 x 2.0 x 0.8 graphite: two vents, control panel (LCD: online, output voltage and frequency, load), tag, green status strip, handle | power room (2), UPS room (3) |
-| `PowerMeterPanel` [Power] | 6 large kW dials (`T_PowerDial`) in 2 x 3 on a rounded board, trunking to the ceiling; clue display (`AnalogGauge` planned) | power room back wall |
+| `PowerMeterPanel` [Power] | 6 large kW dials (`T_PowerDial`) in 2 x 3 on a rounded board, trunking to the ceiling; the lying display of the power room: the needles stand still in the normal range, the run names the dials (groups `Thermometer_<row><column>`) by node and adds the "all nominal" title | power room back wall |
 
 ## Workshop
 
@@ -203,7 +203,7 @@ labels, transformer plate, switchgear tag, UPS tag; material `PlantLabels`).
 |---|---|---|
 | `ServiceTablet` [Tools] | rugged service tablet 28 x 18 cm: graphite body, yellow corner bumpers, three side keys, antenna stub, back strap; screen 24 x 13.5 cm (part `Tablet_Screen`, +Z) with a world-space canvas and Runtime `ServiceTablet` (added by `TabletTool`). Pivot in the middle of the screen's surface (it is held, not put down); no collider | carried by the player (`RunDirector` spawns it under the camera), not in any room |
 | `IrThermometer` [Tools] | pistol-shaped infrared thermometer, about 17 x 15 cm: yellow head, black nose with the lens ring (+Z), dark display on the back, black grip, red trigger. Pivot in the grip; one box collider | lies on the tool bench in a storage room and is shown in the player's hand (`RunDirector`, at run time), not part of any room prefab |
-| `ClampMeter` [Tools] | clamp meter about 24 cm high: graphite body, red rim round the display (-Z), dial, round open jaw on top. Pivot in the middle of the body; one box collider | as `IrThermometer` |
+| `ClampMeter` [Tools] | clamp meter about 24 cm high: graphite body, red rim round the display (-Z), dial, round jaw on top with a trigger tip (`JawTip`, swings when it is put round a cable); the run writes the reading on the display. Pivot in the middle of the body; one box collider | as `IrThermometer` |
 
 **Rack fillings:** 12 deterministic random 42 U fillings (`ContentVariants`) as shared meshes in `Art/Meshes/Racks/`,
 listed in `Data/RackContents.asset` (`RackContentLibrary`); a rack picks one by its seed. The servers are the six items below (one

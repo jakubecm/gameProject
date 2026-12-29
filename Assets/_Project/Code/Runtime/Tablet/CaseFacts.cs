@@ -43,10 +43,10 @@ namespace ColdShutdown.Runtime
                 entries.Add(new Entry(0, RunTexts.Fill(texts.logTrace, "row", row), ChatFact.Row(log.TraceRow.Value), RunTexts.Fill(texts.chatRow, "row", row)));
             }
 
-            foreach (var feeder in log.Feeders)
+            foreach (var (cable, amps) in log.Cables)
             {
-                string[] values = { "node", feeder.Node.Code, "amps", Format(feeder.Amps) };
-                entries.Add(new Entry(1, RunTexts.Fill(texts.logFeeder, values), ChatFact.Feeder(feeder.Node, feeder.Amps), RunTexts.Fill(texts.chatFeeder, values)));
+                string[] values = { "cable", cable.ToString(CultureInfo.InvariantCulture), "amps", amps.ToString("0", CultureInfo.InvariantCulture) };
+                entries.Add(new Entry(1, RunTexts.Fill(texts.logFeeder, values), ChatFact.Feeder(cable, amps), RunTexts.Fill(texts.chatFeeder, values)));
             }
 
             foreach (var line in log.ReturnLines)

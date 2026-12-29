@@ -46,6 +46,13 @@ namespace ColdShutdown.Runtime
 
         public float OpenAngle => openAngle;
 
+        /// <summary>What the prompt says for this door (a door that has a name of its own).</summary>
+        public void SetPrompts(string open, string close)
+        {
+            openPrompt = open;
+            closePrompt = close;
+        }
+
         public string Prompt => open ? closePrompt : openPrompt;
 
         public float HoldDuration => 0f;

@@ -336,14 +336,13 @@ namespace ColdShutdown.Tests.EditMode
         {
             var run = Run();
             var chat = Begin(run, Facts());
-            var nodes = run.Case.Nodes;
 
-            Assert.IsTrue(chat.Send(ChatFact.Feeder(nodes[0], 150f), "A1 150"));
-            Assert.IsTrue(chat.Send(ChatFact.Feeder(nodes[1], 160f), "B1 160"));
-            Assert.IsTrue(chat.Send(ChatFact.Feeder(nodes[2], 50f), "A2 50"));
+            Assert.IsTrue(chat.Send(ChatFact.Feeder(1, 150f), "cable 1"));
+            Assert.IsTrue(chat.Send(ChatFact.Feeder(2, 160f), "cable 2"));
+            Assert.IsTrue(chat.Send(ChatFact.Feeder(3, 50f), "cable 3"));
             Assert.IsTrue(chat.Send(ChatFact.Row(2), "row 2"));
-            Assert.IsFalse(chat.Send(ChatFact.Feeder(nodes[0], 150f), "again"));
-            Assert.IsTrue(chat.WasSent("feeder:" + nodes[0].Code));
+            Assert.IsFalse(chat.Send(ChatFact.Feeder(1, 150f), "again"));
+            Assert.IsTrue(chat.WasSent("feeder:1"));
             Play(run, chat, 3f);
 
             var answers = chat.Messages.Where(message => message.Sender == ChatSender.Operator).ToList();
@@ -362,8 +361,8 @@ namespace ColdShutdown.Tests.EditMode
 
             Assert.IsTrue(ChatFact.Row(1).IsNotable(tuning));
             Assert.IsTrue(ChatFact.Pulled(rack).IsNotable(tuning));
-            Assert.IsFalse(ChatFact.Feeder(node, tuning.NormalFeederAmps.Max).IsNotable(tuning));
-            Assert.IsTrue(ChatFact.Feeder(node, tuning.HighFeederAmps.Min).IsNotable(tuning));
+            Assert.IsFalse(ChatFact.Feeder(1, tuning.NormalFeederAmps.Max).IsNotable(tuning));
+            Assert.IsTrue(ChatFact.Feeder(1, tuning.HighFeederAmps.Min).IsNotable(tuning));
             Assert.IsFalse(ChatFact.ReturnLine(aisle, tuning.NormalReturnLineTemperature.Max).IsNotable(tuning));
             Assert.IsTrue(ChatFact.ReturnLine(aisle, tuning.HotReturnLineTemperature.Min).IsNotable(tuning));
 
@@ -449,7 +448,7 @@ namespace ColdShutdown.Tests.EditMode
             var graph = Facts();
             var run = Run();
             var chat = Begin(run, graph);
-            chat.Send(ChatFact.Feeder(run.Case.Nodes[0], 150f), "A1");
+            chat.Send(ChatFact.Feeder(1, 150f), "cable 1");
             Play(run, chat, 2f);
             Assert.IsTrue(chat.HasFlag("hot"));
 
@@ -463,7 +462,7 @@ namespace ColdShutdown.Tests.EditMode
             Assert.AreEqual(0, next.Messages.Count);
             Assert.AreEqual(0, next.Rapport);
             Assert.IsFalse(next.HasFlag("hot"));
-            Assert.IsFalse(next.WasSent("feeder:" + run.Case.Nodes[0].Code));
+            Assert.IsFalse(next.WasSent("feeder:1"));
         }
 
         // ---------------------------------------------------------------- what a graph may not be

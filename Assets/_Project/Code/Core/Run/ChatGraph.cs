@@ -245,7 +245,7 @@ namespace ColdShutdown.Core
             switch (conversation.Fact)
             {
                 case "row": allowed.Add("row"); break;
-                case "feeder": allowed.AddRange(new[] { "node", "amps" }); break;
+                case "feeder": allowed.AddRange(new[] { "cable", "amps" }); break;
                 case "return_line": allowed.AddRange(new[] { "aisle", "temperature" }); break;
                 case "rack": allowed.AddRange(new[] { "rack", "temperature" }); break;
                 case "pulled": allowed.Add("rack"); break;

@@ -117,8 +117,8 @@ one at a time, through the same result contract.
   Rogue rack -> Won. Any other rack -> `WrongDisconnect` and a terminal-style message from the AI.
 - Network room (MeetMeRoom): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
   display** showing exfiltration %, and a **throttle** switch (uses `Throttle()`, shows cooldown).
-- Power room (PowerRoom): six **feeder** interactables (one per node, labelled A1...B3): `E` = clamp reading in
-  amperes (with the clamp meter in the hand); a **panel display** showing every feeder as nominal. Reading both high feeders gives `PowerClue`.
+- Power room (PowerRoom): step 1 had six feeder kiosks and a panel display; task C1 (below) replaced them with the
+  switchgear puzzle. Reading both high cables gives `PowerClue`.
 - Cooling plant (CoolingPlant): the **return-line board** (`ReturnLineBoard`, 12 `AnalogGauge` dials, north aisles on the top
   row, one column per node; the needles show the real values, normal band 26-36 °C, hot 46-56 °C on a 20-60 °C scale)
   and the lying panel plate. One `E` reads the whole board: all twelve readings go to the tablet's log and the player gets
@@ -172,8 +172,8 @@ message pool, audio, the technician.
 the run ends and when the pause menu, a minigame panel or a document opens; `Tab` does nothing in the briefing and on the
 end screen. While it is up the thermometer is off as well. The pause goes through `GamePause`, which the pause menu and
 the end screen use too, so letting go of the tablet never unfreezes them. Case map: a click on an aisle cycles
-that aisle, a click on a node's label cycles both. The log groups the facts: "Trace: row 2", "Feeder B2: 152.3 A" (by
-node until the cables of C1), "Return line B2-N: 51.0 °C", "B2-N07: 47.1 °C · fans stopped, load low"; every rack
+that aisle, a click on a node's label cycles both. The log groups the facts: "Trace: row 2", "Cable 4: 152 A" (cables,
+never nodes, since C1), "Return line B2-N: 51.0 °C", "B2-N07: 47.1 °C · fans stopped, load low"; every rack
 looked at is listed, the game filters nothing. The clue pop-ups still word the clues as sentences.
 
 **Built (task A2): Chat and Link.** Link: after the look inside an open rack, `E` plugs the tablet in: it comes up without
@@ -260,6 +260,16 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
 **Phase C - Active rooms and the real minigames**
 - C1: power room: feeder cabinet with unlabelled cables, per-run wiring diagram on its door, clamp meter hold-to-settle,
   raw readings in the Case log; the spawned feeder kiosks and panel are removed.
+
+  **Built (C1).** The two switchgear sections are the cabinet: six breaker doors (`F`), Q1-Q3 top to bottom on the left
+  section and Q4-Q6 on the right, cable n out of breaker Qn with a tag. Only the node each cable feeds is shuffled, per
+  run from the seed (`FeederWiring`, its own random stream). Both instrument doors carry the single-line diagram (busbar,
+  Q1-Q6, cables, "HALL A2" ...); `E` on it takes a photo, which the Case app shows as a picture (click to enlarge), never
+  as text. With the clamp meter in the hand, within 1 m along the floor, holding `E` on a cable closes the clamp: the
+  meter hangs on the cable, its display climbs, swings and settles in 2-3 s (`ClampReading`); letting go or looking away
+  cancels. A settled reading is logged as "Cable 4: 152 A" (whole amperes; normal 40-70, high 140-170). `PowerClue`
+  still names nodes inside the game (tests, F1, chat conditions); everything the player reads names cables. The kW panel
+  on the back wall is the lie. Dispatch has no diagram and says so.
 - C2: network room: the existing notebook hosts the uplink status and Trace; throttle becomes the patch-panel gamble on the
   switch rack; the spawned kiosks are removed.
 - C3: cooling plant: the existing gauge panel gets 12 live dials (two rows) and a lying controller display; the spawned

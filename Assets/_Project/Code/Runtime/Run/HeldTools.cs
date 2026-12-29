@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using ColdShutdown.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace ColdShutdown.Runtime
 {
@@ -20,6 +22,8 @@ namespace ColdShutdown.Runtime
         /// <summary>The models are real size; this close to the eyes they would fill the view, so in the hand they are smaller.</summary>
         public const float HandScale = 0.7f;
 
+        private Vector3 clampScale = Vector3.one;
+
         // Where the right hand closes round each tool (see GripShape): the thermometer by its grip, the clamp meter low on its body.
         private static readonly GripShape ThermometerGrip = new GripShape(new Vector3(0f, -0.012f, -0.013f), new Vector3(0.07f, -0.005f, -0.043f),
             new Vector3(-0.55f, 0f, 0.83f), Vector3.up);
@@ -31,11 +35,50 @@ namespace ColdShutdown.Runtime
         private HandGrip hand;
         private float lift;
 
+        // The clamp meter while it is on a cable: what it is round, the number it shows, and how long it has been there.
+        private const float JawHeight = 0.102f;
+        private const float JawOpenDegrees = 50f;
+        private const float JawCloseSeconds = 0.25f;
+        private Transform clampedCable;
+        private float clampedSeconds;
+        private Transform jawTip;
+        private Text clampNumber;
+
         /// <summary>True when the tool is up in front of the eyes: only then does it measure.</summary>
         public bool IsLifted => Shown.HasValue && lift >= 0.9f;
 
         /// <summary>The tool whose model is shown now, or null.</summary>
         public ToolKind? Shown { get; private set; }
+
+        /// <summary>True while the clamp meter is on a cable instead of in the hand.</summary>
+        public bool IsClamped => clampedCable != null;
+
+        /// <summary>What the clamp meter's display says.</summary>
+        public string ClampDisplay => clampNumber != null ? clampNumber.text : string.Empty;
+
+        /// <summary>
+        /// The clamp meter goes round <paramref name="cable"/> (the middle of a piece of it, +Z along it, rising towards the player) and
+        /// shows <paramref name="amps"/>. Called every frame it stays there.
+        /// </summary>
+        internal void ClampOnto(Transform cable, float amps)
+        {
+            if (clampedCable != cable)
+            {
+                clampedCable = cable;
+                clampedSeconds = 0f;
+            }
+            if (clampNumber != null) clampNumber.text = amps.ToString("0", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Back into the hand.</summary>
+        internal void Unclamp()
+        {
+            clampedCable = null;
+            if (clampNumber != null) clampNumber.text = "0";
+            if (jawTip != null) jawTip.localRotation = Quaternion.identity;
+            if (!models.TryGetValue(ToolKind.ClampMeter, out var model)) return;
+            model.localScale = clampScale * HandScale;
+        }
 
         /// <summary>The model of a tool in the hand (switched off unless it is the one shown).</summary>
         public Transform ModelOf(ToolKind tool) => models.TryGetValue(tool, out var model) ? model : null;
@@ -52,9 +95,25 @@ namespace ColdShutdown.Runtime
             {
                 var model = ToolModels.Create(director.ToolPrefab(tool), tool, transform);
                 model.localScale *= HandScale;
+                if (tool == ToolKind.ClampMeter)
+                {
+                    clampScale = model.localScale / HandScale;
+                    jawTip = model.Find("JawTip");
+                    AddDisplay(model);
+                }
                 model.gameObject.SetActive(false);
                 models[tool] = model;
             }
+        }
+
+        // The number on the meter's own display, facing whoever holds it (-Z of the model).
+        private void AddDisplay(Transform model)
+        {
+            var screen = WorldPrint.Canvas(model, "Reading", new Vector3(0f, 0.0195f, -0.0216f), new Vector2(0.062f, 0.047f), 4f);
+            screen.localRotation = Quaternion.identity;
+            var lit = new Color(0.55f, 1f, 0.75f);
+            clampNumber = WorldPrint.Text(screen, "Number", "0", new Vector2(0f, 24f), new Vector2(246f, 130f), 132, lit);
+            WorldPrint.Text(screen, "Unit", director.Texts.clampDisplayUnit, new Vector2(0f, -60f), new Vector2(246f, 60f), 62, lit);
         }
 
         private void Update()
@@ -70,6 +129,16 @@ namespace ColdShutdown.Runtime
                 Shown = wanted;
                 lift = 0f;
                 if (Shown.HasValue) models[Shown.Value].gameObject.SetActive(true);
+            }
+            if (IsClamped)
+            {
+                // It is on the cable (LateUpdate puts it there), not in the hand.
+                if (Shown != ToolKind.ClampMeter) Unclamp();
+                else
+                {
+                    if (hand != null) hand.Release();
+                    return;
+                }
             }
             if (!Shown.HasValue)
             {
@@ -95,6 +164,21 @@ namespace ColdShutdown.Runtime
             model.localPosition = Vector3.Lerp(position + new Vector3(0.02f, -0.22f, 0f), position, amount);
             model.localRotation = rotation;
             foreach (var renderer in model.GetComponentsInChildren<Renderer>()) renderer.enabled = amount > 0f;
+        }
+
+        private void LateUpdate()
+        {
+            if (!IsClamped || Shown != ToolKind.ClampMeter) return;
+
+            // Round the cable: the jaw's axis along it, so the display looks back up it at the player; the body hangs below.
+            var model = models[ToolKind.ClampMeter];
+            var rotation = Quaternion.LookRotation(-clampedCable.forward, clampedCable.up);
+            model.localScale = clampScale;
+            model.SetPositionAndRotation(clampedCable.position - rotation * new Vector3(0f, JawHeight * clampScale.y, 0f), rotation);
+            foreach (var renderer in model.GetComponentsInChildren<Renderer>()) renderer.enabled = true;
+
+            clampedSeconds += Time.deltaTime;
+            if (jawTip != null) jawTip.localRotation = Quaternion.Euler(0f, 0f, -JawOpenDegrees * Mathf.Clamp01(1f - clampedSeconds / JawCloseSeconds));
         }
 
         private static bool IsLiftHeld()

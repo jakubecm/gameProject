@@ -3,11 +3,11 @@ using System.Collections.Generic;
 
 namespace ColdShutdown.Core
 {
-    /// <summary>What the player has measured or read so far in one run: the trace, the feeders, the cooling plant's return lines and the racks. The tablet shows it.</summary>
+    /// <summary>What the player has measured or read so far in one run: the trace, the switchgear cables, the cooling plant's return lines and the racks. The tablet shows it.</summary>
     public sealed class RunLog
     {
         private readonly List<(AisleId Aisle, float Celsius)> returnLines = new List<(AisleId, float)>();
-        private readonly List<(HallNode Node, float Amps)> feeders = new List<(HallNode, float)>();
+        private readonly List<(int Cable, float Amps)> cables = new List<(int, float)>();
         private readonly List<RackObservation> racks = new List<RackObservation>();
         private readonly List<RackId> pulled = new List<RackId>();
 
@@ -25,8 +25,17 @@ namespace ColdShutdown.Core
 
         public bool HasReadReturnLines => returnLines.Count > 0;
 
-        /// <summary>The feeder currents read so far, in the order they were read; reading a feeder again replaces its value.</summary>
-        public IReadOnlyList<(HallNode Node, float Amps)> Feeders => feeders;
+        /// <summary>The cable currents clamped so far, in the order they were read; reading a cable again replaces its value.</summary>
+        public IReadOnlyList<(int Cable, float Amps)> Cables => cables;
+
+        /// <summary>True once the player has photographed the wiring diagram (the picture itself is the scene's).</summary>
+        public bool HasDiagramPhoto { get; private set; }
+
+        public void RecordDiagramPhoto()
+        {
+            HasDiagramPhoto = true;
+            Changed?.Invoke();
+        }
 
         /// <summary>Every rack the player measured or inspected, in the order of the first observation.</summary>
         public IReadOnlyList<RackObservation> Racks => racks;
@@ -53,11 +62,11 @@ namespace ColdShutdown.Core
             Changed?.Invoke();
         }
 
-        public void RecordFeeder(HallNode node, float amps)
+        public void RecordCable(int cable, float amps)
         {
-            int index = feeders.FindIndex(entry => entry.Node == node);
-            if (index >= 0) feeders[index] = (node, amps);
-            else feeders.Add((node, amps));
+            int index = cables.FindIndex(entry => entry.Cable == cable);
+            if (index >= 0) cables[index] = (cable, amps);
+            else cables.Add((cable, amps));
             Changed?.Invoke();
         }
 

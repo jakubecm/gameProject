@@ -734,6 +734,39 @@ namespace ColdShutdown.Tests.EditMode.Rooms
         }
 
         [Test]
+        public void PowerRoom_HasSixBreakerDoors_ThatOpenWithoutHittingAnything()
+        {
+            foreach (var (type, _, path) in Layouts(new[] { RoomType.PowerRoom }))
+            {
+                var room = Instantiate(path);
+                var cabinets = room.GetComponentsInChildren<SwitchgearCabinet>();
+                Assert.AreEqual(2, cabinets.Length);
+                foreach (var cabinet in cabinets)
+                {
+                    Assert.AreEqual(3, cabinet.Compartments.Count);
+                    Assert.IsNotNull(cabinet.DiagramSheet);
+                    foreach (var compartment in cabinet.Compartments)
+                    {
+                        Assert.IsFalse(compartment.door.IsOpen, "the doors start shut");
+                        Assert.IsNotNull(compartment.cable);
+                        compartment.door.SetOpen(true);
+                        compartment.door.Step(10f);
+                        Physics.SyncTransforms();
+                        var leaf = compartment.door.GetComponent<BoxCollider>().bounds;
+                        Assert.Greater(Mathf.Abs(leaf.center.x), RoomContract.KeepClearWidth / 2f + leaf.extents.x, "an open door stays out of the walkway");
+                        foreach (var (prop, bounds) in SolidProps(room))
+                        {
+                            if (prop == cabinet.gameObject || prop.GetComponent<SwitchgearCabinet>() != null) continue;
+                            Assert.IsFalse(Overlaps(leaf, bounds), $"the open door of {compartment.door.name} hits {prop.name}");
+                        }
+                        compartment.door.SetOpen(false);
+                        compartment.door.Step(10f);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void TheWorldMap_HasOneBreakRoom_AndTheNewRooms()
         {
             var map = AssetDatabase.LoadAssetAtPath<WorldMap>("Assets/_Project/Data/WorldMap.asset");
