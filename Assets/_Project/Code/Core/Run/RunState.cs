@@ -63,6 +63,8 @@ namespace ColdShutdown.Core
         private readonly List<IClue> clues = new List<IClue>();
         private readonly HashSet<string> clueKeys = new HashSet<string>();
         private float lastExfiltration;
+        private readonly Dictionary<RackId, BreachPuzzle> uploads = new Dictionary<RackId, BreachPuzzle>();
+        private readonly Dictionary<RackId, int> uploadCounts = new Dictionary<RackId, int>();
 
         public RunState(RunCase runCase, RunTuning tuning = null)
         {
@@ -165,6 +167,34 @@ namespace ColdShutdown.Core
         {
             RequirePlaying("throttle the uplink");
             if (!Clock.Throttle()) return false;
+            Throttled?.Invoke();
+            return true;
+        }
+
+        /// <summary>
+        /// The upload puzzle of a rack. Plugging in again gets the same puzzle as long as it is not finished (pulling the cable is no new
+        /// try); after a win or a fail the next one is new. Seeded by the run, the rack and the number of puzzles the rack has had.
+        /// </summary>
+        public BreachPuzzle OpenUpload(RackId rack)
+        {
+            RequirePlaying("start an upload");
+            if (uploads.TryGetValue(rack, out var puzzle) && puzzle.State == BreachState.Playing) return puzzle;
+
+            uploadCounts.TryGetValue(rack, out int count);
+            uploadCounts[rack] = count + 1;
+            // Not string.GetHashCode: the same run seed must give the same puzzle on every machine.
+            int seed = unchecked(Seed * 397 + count);
+            foreach (char c in rack.ToString()) seed = unchecked(seed * 31 + c);
+
+            var tuning = Case.Tuning;
+            return uploads[rack] = new BreachPuzzle(tuning.BreachFor(tuning.Difficulty), seed);
+        }
+
+        /// <summary>An upload completed its throttle sequence (see <see cref="ExfiltrationClock.ThrottleByUpload"/>).</summary>
+        public bool ThrottleByUpload()
+        {
+            RequirePlaying("throttle the uplink");
+            if (!Clock.ThrottleByUpload()) return false;
             Throttled?.Invoke();
             return true;
         }

@@ -104,6 +104,17 @@ namespace ColdShutdown.Core
             return true;
         }
 
+        /// <summary>
+        /// The throttle sequence of an upload: the copy runs slower for the throttle time, whether the switch is cooling down or not. It does
+        /// not add to a throttle that is running (the longer of the two stays) and does not touch the switch's cooldown.
+        /// </summary>
+        public bool ThrottleByUpload()
+        {
+            if (IsComplete) return false;
+            throttleRemaining = Math.Max(throttleRemaining, tuning.ThrottleDurationSeconds);
+            return true;
+        }
+
         /// <summary>The AI notices the player is close: progress jumps and the copy gets faster for good. Stacks.</summary>
         public void WrongDisconnect()
         {

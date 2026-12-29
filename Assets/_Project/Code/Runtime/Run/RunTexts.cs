@@ -35,8 +35,16 @@ namespace ColdShutdown.Runtime
         public string minigameSolve;
         public string minigameFail;
         public string minigamePlaceholderNote;
-        public string breachTitle;
-        public string breachDescription;
+        public string uploadTitle;
+        public string uploadBuffer;
+        public string uploadKill;
+        public string uploadThrottle;
+        public string uploadPickTop;
+        public string uploadPickRow;
+        public string uploadPickColumn;
+        public string uploadKillIn;
+        public string uploadNow;
+        public string uploadThrottled;
         public string breachLockedMessage;
 
         public string traceLabel;

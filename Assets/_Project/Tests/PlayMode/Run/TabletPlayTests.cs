@@ -255,10 +255,14 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.AreEqual(RackStage.Idle, station.Stage);
             Assert.IsFalse(station.IsLocked);
 
-            // Again, and solve it with a click on the tablet.
+            // Again (the same puzzle), and solve it with clicks on the tablet.
             station.Act();
             yield return Until(() => director.Tablet.State == TabletState.Raised, "the tablet to come up");
-            yield return Click(director.Tablet.Tablet.Desktop.WindowOf(link).Content.Find("Solve"));
+            var content = director.Tablet.Tablet.Desktop.WindowOf(link).Content;
+            foreach (var cell in link.Puzzle.FindSolution(withThrottle: true))
+            {
+                yield return Click(content.Find($"Cell_{cell.Row}_{cell.Column}"));
+            }
             Assert.AreEqual(RackStage.Connected, station.Stage);
             Assert.IsFalse(director.Tablet.IsUp, "the tablet goes down, the hands are needed for the cuts");
         }
