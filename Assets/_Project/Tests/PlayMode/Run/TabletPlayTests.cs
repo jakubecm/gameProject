@@ -315,14 +315,15 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             var runCase = director.Case;
-            director.ReadFeeder(runCase.RogueNode);
+            int cable = runCase.Wiring.CableOf(runCase.RogueNode);
+            director.ReadCable(cable);
 
             yield return RaiseTablet();
             var desktop = director.Tablet.Tablet.Desktop;
-            yield return Click(CaseContent().Find($"Scroll/Viewport/Lines/Fact_feeder:{runCase.RogueNode.Code}/Send"));
-            Assert.IsTrue(director.Chat.WasSent("feeder:" + runCase.RogueNode.Code));
+            yield return Click(CaseContent().Find($"Scroll/Viewport/Lines/Fact_feeder:{cable}/Send"));
+            Assert.IsTrue(director.Chat.WasSent("feeder:" + cable));
             Assert.IsTrue(desktop.IsOpen(director.Tablet.Tablet.Chat), "sending opens the chat");
-            StringAssert.Contains($"Feeder {runCase.RogueNode.Code} reads", director.Chat.Messages.Last().Text);
+            StringAssert.Contains($"Cable {cable} reads", director.Chat.Messages.Last().Text);
 
             // He types although the game stands still, then asks back with three replies.
             float time = director.State.ElapsedSeconds;

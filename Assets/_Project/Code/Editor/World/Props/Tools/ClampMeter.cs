@@ -17,18 +17,18 @@ namespace ColdShutdown.Editor
             body.Attach("Body", root, SurfaceMaterial.KeyboardGraphite);
 
             var rim = new MeshBuilder();
-            rim.AddBox(new Vector3(-0.031f, -0.002f, -0.0205f), new Vector3(0.031f, 0.044f, -0.018f));
+            rim.AddBox(new Vector3(-0.035f, -0.008f, -0.0205f), new Vector3(0.035f, 0.047f, -0.018f));
             // The neck the jaw sits on.
             rim.AddBox(new Vector3(-0.019f, 0.05f, -0.013f), new Vector3(0.019f, 0.07f, 0.013f));
             rim.Attach("Rim", root, SurfaceMaterial.SafetyRed);
 
             var screen = new MeshBuilder();
-            screen.AddPanel(new Vector3(0.026f, 0.003f, -0.0211f), new Vector3(-0.026f, 0.003f, -0.0211f),
-                new Vector3(-0.026f, 0.039f, -0.0211f), new Vector3(0.026f, 0.039f, -0.0211f), Vector3.back,
+            screen.AddPanel(new Vector3(0.031f, -0.004f, -0.0211f), new Vector3(-0.031f, -0.004f, -0.0211f),
+                new Vector3(-0.031f, 0.043f, -0.0211f), new Vector3(0.031f, 0.043f, -0.0211f), Vector3.back,
                 Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
             screen.Attach("Display", root, SurfaceMaterial.Screen);
 
-            // The jaw: a thick ring open at the very top.
+            // The jaw: a thick ring open at the very top, and the trigger tip that closes the gap, on its own pivot so it can swing.
             var jaw = new MeshBuilder();
             var path = new Vector3[25];
             for (int i = 0; i < path.Length; i++)
@@ -40,6 +40,19 @@ namespace ColdShutdown.Editor
             jaw.AddDisc(path[0], path[0] - path[1], 0.008f, 10);
             jaw.AddDisc(path[path.Length - 1], path[path.Length - 1] - path[path.Length - 2], 0.008f, 10);
             jaw.Attach("Jaw", root, SurfaceMaterial.BlackHousing);
+
+            var tip = ModelUtility.CreateGroup("JawTip", root);
+            var hinge = path[path.Length - 1];
+            tip.localPosition = hinge;
+            var tipPath = new Vector3[7];
+            for (int i = 0; i < tipPath.Length; i++)
+            {
+                float angle = (75f + 30f * i / (tipPath.Length - 1)) * Mathf.Deg2Rad;
+                tipPath[i] = new Vector3(Mathf.Cos(angle) * 0.032f, 0.102f + Mathf.Sin(angle) * 0.032f, 0f) - hinge;
+            }
+            var closer = new MeshBuilder();
+            closer.AddTube(tipPath, 0.0078f, 10, Vector3.zero, Quaternion.identity);
+            closer.Attach("JawTipMesh", tip, SurfaceMaterial.BlackHousing);
 
             var dial = new MeshBuilder();
             dial.AddLathe(new[] { MeshBuilder.P(0.017f, 0f, true), MeshBuilder.P(0.015f, 0.008f, true), MeshBuilder.P(0f, 0.008f) }, 16, true,

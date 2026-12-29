@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Globalization;
 using ColdShutdown.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -127,54 +126,6 @@ namespace ColdShutdown.Runtime
     }
 
     /// <summary>
-    /// One feeder in the power room: with the clamp meter in the hand, E clamps it and reads the current. Reading both high feeders gives the
-    /// power clue. Without the meter the prompt says what is missing and E does nothing.
-    /// </summary>
-    public class FeederStation : RunStation
-    {
-        private HallNode node;
-        private Text label;
-
-        public HallNode Node => node;
-
-        public void Init(RunDirector director, HallNode feeder, Text screen)
-        {
-            Bind(director);
-            node = feeder;
-            label = screen;
-            Redraw(null);
-        }
-
-        protected override string ReadyPrompt
-        {
-            get
-            {
-                var tools = Director.State?.Tools;
-                var texts = Director.Texts;
-                string prompt = tools == null || tools.IsHolding(ToolKind.ClampMeter) ? texts.feederPrompt
-                    : tools.Has(ToolKind.ClampMeter) ? texts.feederTakeClamp : texts.feederNeedsClamp;
-                return RunTexts.Fill(prompt, "node", node.Code);
-            }
-        }
-
-        protected override void Use()
-        {
-            if (!Director.State.Tools.IsHolding(ToolKind.ClampMeter)) return;
-
-            float amps = Director.ReadFeeder(node);
-            string reading = amps.ToString("0.0", CultureInfo.InvariantCulture);
-            Director.Overlay.Toast(RunTexts.Fill(Director.Texts.feederReading, "node", node.Code, "amps", reading), 5f);
-            Redraw(reading + " A");
-        }
-
-        private void Redraw(string reading)
-        {
-            if (label == null) return;
-            label.text = RunTexts.Fill(Director.Texts.feederLabel, "node", node.Code) + (reading != null ? "\n" + reading : string.Empty);
-        }
-    }
-
-    /// <summary>
     /// The return-line board in the cooling plant: twelve dials, one per aisle of the hall, whose needles show the temperature of that aisle's
     /// return line (the truth: the cooling plant's own panel lies). One interaction reads the whole board: all twelve readings go to the tablet's log and
     /// the player gets the aisle clue, naming the two aisles that run hot.
@@ -209,19 +160,6 @@ namespace ColdShutdown.Runtime
             HasBeenRead = true;
             var clue = Director.ReadReturnLines();
             Director.Overlay.Toast(Director.ClueSentence(clue), 9f);
-        }
-    }
-
-    /// <summary>The panel display in the power room. It shows every feeder as nominal: the screens lie.</summary>
-    public class PowerPanelDisplay : MonoBehaviour
-    {
-        public void Init(RunDirector director, IReadOnlyList<HallNode> nodes, Text screen)
-        {
-            var texts = director.Texts;
-            var text = new System.Text.StringBuilder(texts.panelTitle).AppendLine().AppendLine(texts.panelAllNominal);
-            foreach (var node in nodes) text.AppendLine(RunTexts.Fill(texts.panelRow, "node", node.Code));
-            screen.text = text.ToString();
-            screen.fontSize = 24;
         }
     }
 }

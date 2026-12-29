@@ -29,15 +29,26 @@ namespace ColdShutdown.Tests.EditMode
         }
 
         [Test]
-        public void Feeders_KeepOneValueEach_InTheOrderTheyWereFirstRead()
+        public void Cables_KeepOneValueEach_InTheOrderTheyWereFirstRead()
         {
             var log = new RunLog();
-            var other = new HallNode("A", 1);
-            log.RecordFeeder(Node, 150f);
-            log.RecordFeeder(other, 50f);
-            log.RecordFeeder(Node, 151f);
-            CollectionAssert.AreEqual(new[] { Node, other }, log.Feeders.Select(feeder => feeder.Node));
-            Assert.AreEqual(151f, log.Feeders[0].Amps);
+            log.RecordCable(4, 150f);
+            log.RecordCable(1, 50f);
+            log.RecordCable(4, 151f);
+            CollectionAssert.AreEqual(new[] { 4, 1 }, log.Cables.Select(entry => entry.Cable));
+            Assert.AreEqual(151f, log.Cables[0].Amps);
+        }
+
+        [Test]
+        public void TheDiagramPhoto_IsNoted_AndAnnounced()
+        {
+            var log = new RunLog();
+            int changes = 0;
+            log.Changed += () => changes++;
+            Assert.IsFalse(log.HasDiagramPhoto);
+            log.RecordDiagramPhoto();
+            Assert.IsTrue(log.HasDiagramPhoto);
+            Assert.AreEqual(1, changes);
         }
 
         [Test]

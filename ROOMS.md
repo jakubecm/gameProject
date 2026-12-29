@@ -196,8 +196,12 @@ switch sit in the middle of the west wall of the crossing.
 ### Power room (`PowerRoom`)
 
 - 2 `Transformer` along the side walls at (±1.5, -1.6), fronts facing each other.
-- `PowerMeterPanel` on the back wall between them (kW per hall section, clue).
-- West wall: 2 `Switchgear` (z -4.0 / -4.8). East wall: 2 `UpsCabinet` (z -3.9 / -4.5).
+- `PowerMeterPanel` on the back wall between them: the display that lies (every needle normal; the run names the dials
+  A1-B3).
+- West wall: 2 `Switchgear` (z -4.0 / -4.8), the puzzle: six breaker doors (F) with one numbered cable behind each, the
+  wiring diagram on both instrument doors. Stand in front of a compartment (within 1 m along the floor) to clamp its
+  cable; nothing may be put in the 1 m in front of the fronts, and an open door swings 0.72 m out of them.
+  East wall: 2 `UpsCabinet` (z -3.9 / -4.5).
 - Yellow painted lines (one mesh): aisle lines at x ±1.4 from the door to z -3.1, keep-out line z -3.1 and side lines
   x ±0.4 round the transformers. No floor grilles, no tray across the room.
 

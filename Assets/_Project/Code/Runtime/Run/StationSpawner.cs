@@ -4,15 +4,14 @@ using UnityEngine;
 namespace ColdShutdown.Runtime
 {
     /// <summary>
-    /// Spawns the prototype stations in the rooms the level builder has built: the Trace station, the uplink display and the throttle switch
-    /// in the meet-me room (network room), the six feeders and the panel display in the power room. They are made at run time, never part of
-    /// a prefab; each room's fittings are looked at to find free floor (<see cref="StationPlacer"/>).
+    /// Spawns what the run adds to the rooms the level builder has built: the Trace station, the uplink display and the throttle switch in
+    /// the meet-me room (network room), the numbers and the wiring diagram in the power room (<see cref="PowerRoomSetup"/>), the tool bench
+    /// and the return-line board. They are made at run time, never part of a prefab; for what stands on the floor each room's fittings are
+    /// looked at to find free floor (<see cref="StationPlacer"/>).
     /// </summary>
     internal static class StationSpawner
     {
         private static readonly Vector2 KioskSize = new Vector2(0.5f, 0.4f);
-        private static readonly Vector2 FeederSize = new Vector2(0.4f, 0.3f);
-        private static readonly Vector2 PanelSize = new Vector2(0.9f, 0.3f);
 
         private static readonly Vector2 BenchSize = new Vector2(0.9f, 0.45f);
         private const float BenchHeight = 0.9f;
@@ -37,7 +36,7 @@ namespace ColdShutdown.Runtime
                     continue;
                 }
                 if (room.Type == RoomType.MeetMeRoom) SpawnNetworkRoom(director, instance);
-                else if (room.Type == RoomType.PowerRoom) SpawnPowerRoom(director, instance);
+                else if (room.Type == RoomType.PowerRoom) PowerRoomSetup.Build(director, instance);
                 else SpawnCoolingPlant(director, instance);
             }
         }
@@ -124,29 +123,6 @@ namespace ColdShutdown.Runtime
             if (TryKiosk(placer, room, "Throttle Switch", new Vector2(0.9f, -0.4f), KioskSize, 1.15f, UiKit.Accent, out var throttle))
             {
                 throttle.Root.AddComponent<ThrottleSwitch>().Init(director, throttle.Label);
-            }
-        }
-
-        private static void SpawnPowerRoom(RunDirector director, Transform room)
-        {
-            var placer = new StationPlacer(room);
-
-            if (TryKiosk(placer, room, "Power Panel Display", new Vector2(0.1f, -0.4f), PanelSize, 1.3f, new Color(0.35f, 0.9f, 0.45f), out var panel, 26))
-            {
-                panel.Root.AddComponent<PowerPanelDisplay>().Init(director, director.Case.Nodes, panel.Label);
-            }
-
-            // Three feeders along each side wall, one per node of the hall, in the hall's order.
-            var nodes = director.Case.Nodes;
-            for (int i = 0; i < nodes.Count; i++)
-            {
-                float side = i < (nodes.Count + 1) / 2 ? -2.5f : 2.5f;
-                int index = i < (nodes.Count + 1) / 2 ? i : i - (nodes.Count + 1) / 2;
-                var anchor = new Vector2(side, -0.8f - 0.8f * index);
-                if (TryKiosk(placer, room, "Feeder " + nodes[i].Code, anchor, FeederSize, 1.05f, UiKit.Amber, out var feeder, 30))
-                {
-                    feeder.Root.AddComponent<FeederStation>().Init(director, nodes[i], feeder.Label);
-                }
             }
         }
 

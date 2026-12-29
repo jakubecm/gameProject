@@ -91,6 +91,7 @@ namespace ColdShutdown.Core
             PowerSecond = powerSecond;
             this.feederAmps = feederAmps;
             decoys = new HashSet<RackId>(decoyRacks);
+            Wiring = FeederWiring.Create(nodes, seed);
         }
 
         public int Seed { get; }
@@ -258,6 +259,18 @@ namespace ColdShutdown.Core
 
         /// <summary>True when the feeder reads in the high band: the rogue node and the relay node.</summary>
         public bool IsHighDraw(HallNode node) => node == RogueNode || node == RelayNode;
+
+        /// <summary>Which node each numbered cable of the switchgear feeds.</summary>
+        public FeederWiring Wiring { get; }
+
+        /// <summary>The current on cable <paramref name="cable"/> in amperes: its node's feeder.</summary>
+        public float GetCableAmps(int cable) => GetFeederAmps(Wiring.NodeOfCable(cable));
+
+        /// <summary>How long the clamp meter needs to settle on cable <paramref name="cable"/>: the same every time in a run.</summary>
+        public float GetClampSettleSeconds(int cable) =>
+            Tuning.ClampSettleSeconds.Lerp((float)new Random(StableHash.Combine(Seed, ClampStream + cable)).NextDouble());
+
+        private const int ClampStream = 0x434C414D;
 
         public RackKind GetKind(RackId rack)
         {

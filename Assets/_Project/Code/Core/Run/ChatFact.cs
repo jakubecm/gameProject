@@ -9,7 +9,7 @@ namespace ColdShutdown.Core
         /// <summary>The hall row the trace found.</summary>
         Row,
 
-        /// <summary>The current on one feeder.</summary>
+        /// <summary>The current on one numbered cable of the switchgear.</summary>
         Feeder,
 
         /// <summary>One return-line temperature.</summary>
@@ -51,7 +51,7 @@ namespace ColdShutdown.Core
 
         public RackLoad? Load { get; }
 
-        /// <summary>What fills the placeholders of an answer: row, node, amps, aisle, temperature, rack.</summary>
+        /// <summary>What fills the placeholders of an answer: row, cable, amps, aisle, temperature, rack.</summary>
         public IReadOnlyDictionary<string, string> Values { get; }
 
         /// <summary>
@@ -79,8 +79,8 @@ namespace ColdShutdown.Core
 
         public static ChatFact Row(int row) => new ChatFact(FactKind.Row, "row", row, null, null, ("row", Number(row)));
 
-        public static ChatFact Feeder(HallNode node, float amps) =>
-            new ChatFact(FactKind.Feeder, "feeder:" + node.Code, amps, null, null, ("node", node.Code), ("amps", OneDecimal(amps)));
+        public static ChatFact Feeder(int cable, float amps) =>
+            new ChatFact(FactKind.Feeder, "feeder:" + Number(cable), amps, null, null, ("cable", Number(cable)), ("amps", Whole(amps)));
 
         public static ChatFact ReturnLine(AisleId aisle, float celsius) =>
             new ChatFact(FactKind.ReturnLine, "return:" + aisle.Code, celsius, null, null, ("aisle", aisle.Code), ("temperature", OneDecimal(celsius)));
@@ -96,6 +96,9 @@ namespace ColdShutdown.Core
         public static ChatFact Pulled(RackId rack) => new ChatFact(FactKind.Pulled, "pulled:" + rack, float.NaN, null, null, ("rack", rack.ToString()));
 
         private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+        // The clamp meter shows whole amperes.
+        private static string Whole(float value) => value.ToString("0", CultureInfo.InvariantCulture);
 
         private static string OneDecimal(float value) => value.ToString("0.0", CultureInfo.InvariantCulture);
     }

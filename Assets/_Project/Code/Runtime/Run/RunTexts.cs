@@ -73,8 +73,6 @@ namespace ColdShutdown.Runtime
         public string toolThermometerHint;
         public string toolClampHint;
         public string toolBenchLabel;
-        public string feederNeedsClamp;
-        public string feederTakeClamp;
 
         public string uplinkLabel;
         public string uplinkLine;
@@ -85,12 +83,25 @@ namespace ColdShutdown.Runtime
         public string throttleCooldown;
         public string throttleMessage;
 
-        public string feederLabel;
-        public string feederPrompt;
-        public string feederReading;
-        public string panelTitle;
-        public string panelAllNominal;
-        public string panelRow;
+
+        public string breakerName;
+        public string breakerOpenPrompt;
+        public string breakerClosePrompt;
+        public string cablePrompt;
+        public string cableNeedsClamp;
+        public string cableTakeClamp;
+        public string cableTooFar;
+        public string cableReading;
+        public string clampDisplayUnit;
+        public string diagramTitle;
+        public string diagramBusbar;
+        public string diagramDestination;
+        public string diagramLegend;
+        public string diagramPrompt;
+        public string diagramSaved;
+        public string casePhoto;
+        public string casePhotoHint;
+        public string meterPanelTitle;
 
         public string tabletCaseTitle;
         public string tabletStatusTitle;
