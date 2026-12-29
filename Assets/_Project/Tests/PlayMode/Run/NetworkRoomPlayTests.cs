@@ -200,19 +200,82 @@ namespace ColdShutdown.Tests.PlayMode.Run
             Assert.IsTrue(controller.GetComponent<PlayerInputReader>().InputEnabled);
         }
 
+        private IEnumerator OpenTheTrace()
+        {
+            yield return SitAtTheConsole();
+            director.Console.Desktop.Open(director.Console.Trace);
+            yield return null;
+        }
+
+        private Transform TraceContent => director.Console.Desktop.WindowOf(director.Console.Trace).Content;
+
+        private void Follow(int index) => TraceContent.Find($"Follow_{index}").GetComponent<Button>().onClick.Invoke();
+
         [UnityTest]
-        public IEnumerator TheTrace_CanBeSolved_AtTheConsole()
+        public IEnumerator TheTrace_CanBeSolved_HopByHop()
         {
             yield return StartRun();
-            yield return SitAtTheConsole();
-            var console = director.Console;
-            console.Desktop.Open(console.Trace);
-            yield return null;
-            var content = console.Desktop.WindowOf(console.Trace).Content;
-            content.Find("Solve").GetComponent<Button>().onClick.Invoke();
+            yield return OpenTheTrace();
+            var trace = director.Console.Trace;
+            var hunt = trace.Hunt;
+            Assert.IsNotNull(TraceContent.Find("Reference"), "the uplink's graph stays on top");
+
+            for (int hop = 0; hop < TraceHunt.Hops; hop++)
+            {
+                Assert.AreEqual(hop, hunt.Hop);
+                int links = hunt.LinksAt(hop).Count;
+                Assert.That(links, Is.InRange(3, 4));
+                for (int i = 0; i < links; i++) Assert.IsNotNull(TraceContent.Find($"Link_{i}/Graph").GetComponent<TrafficGraph>(), $"hop {hop}, link {i}");
+
+                // The right link's graph runs with the reference; every other one differs somewhere in a period.
+                yield return null;
+                var reference = TraceContent.Find("Reference/Graph").GetComponent<TrafficGraph>();
+                for (int i = 0; i < links; i++)
+                {
+                    var graph = TraceContent.Find($"Link_{i}/Graph").GetComponent<TrafficGraph>();
+                    float now = director.Now;
+                    int differ = 0;
+                    for (int slot = 0; slot < BurstRhythm.Slots; slot++)
+                    {
+                        float middle = (Mathf.Floor(now / BurstRhythm.SlotSeconds) - slot - 0.5f) * BurstRhythm.SlotSeconds;
+                        if ((graph.LevelAgo(director.Now - middle) > 0.5f) != (reference.LevelAgo(director.Now - middle) > 0.5f)) differ++;
+                    }
+                    if (i == hunt.RightLinkAt(hop)) Assert.AreEqual(0, differ, $"hop {hop}: the stream's link matches");
+                    else Assert.Greater(differ, 0, $"hop {hop}, link {i} does not");
+                }
+                Follow(hunt.RightLinkAt(hop));
+                yield return null;
+            }
             Assert.IsTrue(director.State.Clues.Any(clue => clue is HallRowClue));
             Assert.AreEqual(director.Case.RogueNode.Row, director.State.Log.TraceRow);
-            StringAssert.Contains($"row {director.Case.RogueNode.Row}", content.Find("Status").GetComponent<Text>().text);
+            StringAssert.Contains($"row {director.Case.RogueNode.Row}", TraceContent.Find("Status").GetComponent<Text>().text);
+        }
+
+        [UnityTest]
+        public IEnumerator ThreeWrongPicks_LockTheTrace_AndANewOneFollows()
+        {
+            yield return StartRun();
+            yield return OpenTheTrace();
+            var trace = director.Console.Trace;
+            var first = trace.Hunt;
+            for (int strike = 1; strike <= 3; strike++)
+            {
+                Follow((first.RightLinkAt(first.Hop) + 1) % first.LinksAt(first.Hop).Count);
+                yield return null;
+                Assert.AreEqual(strike, first.Strikes);
+                if (strike < 3) Assert.IsNotNull(TraceContent.Find("Lost"), "it says the stream was lost");
+            }
+            Assert.AreEqual(TraceState.Failed, first.State);
+            Assert.Greater(director.TraceLockSecondsLeft, director.Case.Tuning.StationLockSeconds - 2f);
+            Assert.IsNull(trace.Hunt, "locked");
+            Assert.IsNull(TraceContent.Find("Follow_0"));
+            StringAssert.Contains("Try again", TraceContent.Find("Status").GetComponent<Text>().text);
+            Assert.IsFalse(director.State.Clues.Any(clue => clue is HallRowClue));
+
+            director.State.Tick(director.Case.Tuning.StationLockSeconds + 1f);
+            yield return new WaitForSeconds(0.3f);
+            Assert.AreNotSame(first, trace.Hunt);
+            Assert.IsNotNull(TraceContent.Find("Follow_0"), "the new trace is there");
         }
 
         [UnityTest]

@@ -85,11 +85,23 @@ namespace ColdShutdown.Runtime
         public void Resumed() => Refresh();
     }
 
-    /// <summary>The console's Trace program. A placeholder until task C5: SOLVE or FAIL.</summary>
-    public class ConsoleTraceApp : ITerminalApp
+    /// <summary>
+    /// The console's Trace program (rules in <see cref="TraceHunt"/>): the uplink's graph on top for reference, below it the links of the hop
+    /// with their live graphs on the same time axis, each with a Follow button. Wrong picks cost strikes; the third locks the program for a while;
+    /// following the stream to its row switch gives the hall-row clue.
+    /// </summary>
+    public class ConsoleTraceApp : ITerminalApp, ILiveApp
     {
+        private const float GraphLeft = 230f;
+        private const float GraphWidth = 790f;
+        private const float RowHeight = 96f;
+
         private readonly RunDirector director;
-        private Text status;
+        private DesktopTheme theme;
+        private RectTransform root;
+        private Text countdown;
+        private string shown;
+        private bool lost;
 
         public ConsoleTraceApp(RunDirector director)
         {
@@ -104,45 +116,142 @@ namespace ColdShutdown.Runtime
 
         public Color IconColor => new Color(0.12f, 0.4f, 0.5f);
 
-        public Vector2 WindowSize => new Vector2(760f, 360f);
+        public Vector2 WindowSize => new Vector2(1180f, 660f);
 
-        public void Build(RectTransform content, DesktopTheme theme)
+        /// <summary>The trace the run is at, or null while there is none (not playing, solved in an earlier window or locked).</summary>
+        public TraceHunt Hunt => director.IsPlaying && !director.TraceSolved && director.TraceLockSecondsLeft <= 0f ? director.State.OpenTrace() : null;
+
+        public void Build(RectTransform content, DesktopTheme look)
+        {
+            theme = look;
+            root = content;
+            shown = null;
+            lost = false;
+            Refresh();
+        }
+
+        /// <summary>Follows a link of the current hop.</summary>
+        public void Pick(int index)
+        {
+            var hunt = Hunt;
+            if (hunt == null) return;
+
+            lost = !hunt.Pick(index);
+            if (hunt.State != TraceState.Playing) director.FinishTrace(new MinigameResult(Id, hunt.State == TraceState.Solved, hunt.Strikes + TraceHunt.Hops));
+            Refresh();
+        }
+
+        /// <summary>Debug: follows the right links to the end.</summary>
+        public void Solve()
+        {
+            for (var hunt = Hunt; hunt != null && hunt.State == TraceState.Playing; hunt = Hunt) Pick(hunt.RightLinkAt(hunt.Hop));
+        }
+
+        public void Refresh()
+        {
+            if (root == null) return;
+            var hunt = Hunt;
+            float locked = director.TraceLockSecondsLeft;
+            // Drawn anew only when what it shows changes; the countdown and the graphs move by themselves.
+            string now = director.TraceSolved ? "solved" : locked > 0f ? "locked" : hunt != null ? $"{hunt.GetHashCode()} {hunt.Hop} {hunt.Strikes}" : "idle";
+            if (now != shown)
+            {
+                shown = now;
+                Draw(hunt);
+            }
+            if (countdown != null)
+            {
+                countdown.text = RunTexts.Fill(director.Texts.traceLockedMessage, "seconds", Mathf.CeilToInt(locked).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        private void Draw(TraceHunt hunt)
         {
             var texts = director.Texts;
-            var description = UiFactory.Text("Description", content, texts.traceDescription + "\n" + texts.minigamePlaceholderNote, theme.titleSize, theme.bodyText, TextAnchor.UpperLeft);
-            UiFactory.Place(description.rectTransform, UiFactory.TopLeft, new Vector2(24f, -24f), new Vector2(700f, 90f));
-            status = UiFactory.Text("Status", content, string.Empty, theme.headingSize, theme.success, TextAnchor.MiddleLeft, FontStyle.Bold);
-            UiFactory.Place(status.rectTransform, UiFactory.TopLeft, new Vector2(24f, -130f), new Vector2(700f, 40f));
-            var solve = UiFactory.Button("Solve", content, texts.minigameSolve, theme, theme.titleSize);
-            UiFactory.Place((RectTransform)solve.transform, UiFactory.TopLeft, new Vector2(24f, -200f), new Vector2(200f, 56f));
-            solve.onClick.AddListener(() => Finish(true));
-            var fail = UiFactory.Button("Fail", content, texts.minigameFail, theme, theme.titleSize);
-            UiFactory.Place((RectTransform)fail.transform, UiFactory.TopLeft, new Vector2(250f, -200f), new Vector2(200f, 56f));
-            fail.onClick.AddListener(() => Finish(false));
-            Show();
+            countdown = null;
+            for (int i = root.childCount - 1; i >= 0; i--) UiFactory.Dispose(root.GetChild(i).gameObject);
+
+            Label("ReferenceName", texts.traceReference, new Vector2(16f, -30f), new Vector2(200f, 80f), theme.bodySize, theme.success);
+            Graph(root, "Reference", new Vector2(GraphLeft, -26f), Reference, theme.success);
+
+            if (director.TraceSolved)
+            {
+                var done = Label("Status", RunTexts.Fill(texts.traceDoneLabel, "row", director.Case.RogueNode.Row.ToString(CultureInfo.InvariantCulture)),
+                    new Vector2(16f, -220f), new Vector2(1140f, 100f), theme.headingSize, theme.success);
+                done.fontStyle = FontStyle.Bold;
+                return;
+            }
+            if (director.TraceLockSecondsLeft > 0f)
+            {
+                countdown = Label("Status", string.Empty, new Vector2(16f, -220f), new Vector2(1140f, 100f), theme.headingSize, theme.danger);
+                return;
+            }
+            if (hunt == null) return;
+
+            string title = hunt.Hop == 0 ? texts.traceHopEdge : hunt.Hop == 1 ? texts.traceHopCore : texts.traceHopRow;
+            Label("Hop", title, new Vector2(16f, -136f), new Vector2(860f, 34f), theme.titleSize, theme.bodyText).fontStyle = FontStyle.Bold;
+            Label("Strikes", RunTexts.Fill(texts.traceStrikes, "used", hunt.Strikes.ToString(CultureInfo.InvariantCulture), "max", hunt.MaxStrikes.ToString(CultureInfo.InvariantCulture)),
+                new Vector2(900f, -136f), new Vector2(264f, 34f), theme.titleSize, hunt.Strikes > 0 ? theme.danger : theme.mutedText);
+            if (lost) Label("Lost", texts.traceLost, new Vector2(16f, -168f), new Vector2(800f, 26f), theme.bodySize, theme.danger);
+
+            var links = hunt.LinksAt(hunt.Hop);
+            for (int i = 0; i < links.Count; i++)
+            {
+                var link = links[i];
+                float y = -200f - i * RowHeight;
+                Label($"Name_{i}", NameOf(texts, link), new Vector2(16f, y), new Vector2(204f, RowHeight - 8f), theme.bodySize, theme.bodyText);
+                var signal = link.Signal;
+                Graph(root, $"Link_{i}", new Vector2(GraphLeft, y), signal.Level, theme.bodyText);
+                var follow = UiFactory.Button($"Follow_{i}", root, texts.traceFollow, theme, theme.bodySize);
+                UiFactory.Place((RectTransform)follow.transform, UiFactory.TopLeft, new Vector2(GraphLeft + GraphWidth + 12f, y - 18f), new Vector2(132f, 52f));
+                int picked = i;
+                follow.onClick.AddListener(() => Pick(picked));
+            }
         }
 
-        public void Finish(bool success)
+        private float Reference(float seconds) =>
+            director.Case != null ? new TrafficSignal(director.Case.StreamRhythm, director.Case.Seed).Level(seconds) : 0f;
+
+        private void Graph(RectTransform parent, string name, Vector2 at, System.Func<float, float> level, Color line)
         {
-            director.FinishTrace(new MinigameResult(Id, success, 1));
-            Show();
+            var back = UiFactory.Image(name, parent, theme.panel, false);
+            UiFactory.Place(back.rectTransform, UiFactory.TopLeft, at, new Vector2(GraphWidth, RowHeight - 8f));
+            var area = UiFactory.Rect("Graph", back.transform);
+            UiFactory.Fill(area, 4f, 8f, 4f, 8f);
+            area.gameObject.AddComponent<TrafficGraph>().Show(level, () => director.Now, line);
         }
 
-        private void Show()
+        private Text Label(string name, string text, Vector2 at, Vector2 size, int fontSize, Color color)
         {
-            if (status == null) return;
-            var texts = director.Texts;
-            status.text = director.TraceSolved ? RunTexts.Fill(texts.traceDoneLabel, "row", director.Case.RogueNode.Row.ToString(CultureInfo.InvariantCulture))
-                : director.TraceLockSecondsLeft > 0f ? RunTexts.Fill(texts.traceLockedMessage, "seconds", Mathf.CeilToInt(director.TraceLockSecondsLeft).ToString(CultureInfo.InvariantCulture))
-                : string.Empty;
+            var label = UiFactory.Text(name, root, text, fontSize, color, TextAnchor.MiddleLeft);
+            UiFactory.Place(label.rectTransform, UiFactory.TopLeft, at, size);
+            return label;
         }
 
-        public void Closed() => status = null;
+        /// <summary>What a link is called on the screen.</summary>
+        public static string NameOf(RunTexts texts, TraceLink link)
+        {
+            string number = link.Number.ToString(CultureInfo.InvariantCulture);
+            switch (link.Kind)
+            {
+                case TraceLinkKind.EdgeRouter: return RunTexts.Fill(texts.traceEdgeName, "number", number);
+                case TraceLinkKind.CoreSwitch: return RunTexts.Fill(texts.traceCoreName, "letter", ((char)('A' + link.Number - 1)).ToString());
+                case TraceLinkKind.RowSwitch: return RunTexts.Fill(texts.traceRowName, "number", number);
+                default: return RunTexts.Fill(texts.traceCustomerName, "number", number);
+            }
+        }
+
+        public void Closed()
+        {
+            root = null;
+            countdown = null;
+            shown = null;
+        }
 
         public void Suspended()
         {
         }
 
-        public void Resumed() => Show();
+        public void Resumed() => Refresh();
     }
 }

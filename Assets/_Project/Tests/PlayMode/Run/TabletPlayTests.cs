@@ -194,11 +194,11 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             yield return RaiseTablet();
-            director.Panel.Open("test", "TEST", "A panel.", result => { });
+            director.PushUi();
             yield return null;
             yield return null;
-            Assert.IsFalse(director.Tablet.IsUp, "a minigame panel");
-            director.Panel.Fail();
+            Assert.IsFalse(director.Tablet.IsUp, "a panel of the run");
+            director.PopUi();
             yield return null;
 
             yield return RaiseTablet();

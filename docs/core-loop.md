@@ -115,7 +115,7 @@ one at a time, through the same result contract.
   also written to the tablet's log, never the temperature), after that `E` Connect to management port -> the tablet's Link app with the upload puzzle (Breach, below) ->
   hold `E` 3 s "Cut network", then hold 5 s "Cut power". Closed racks offer nothing on `E`.
   Rogue rack -> Won. Any other rack -> `WrongDisconnect` and a terminal-style message from the AI.
-- Network room (MeetMeRoom): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
+- Network room (MeetMeRoom; replaced by the console and the cross-connect in C2 and C5, below): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
   display** showing exfiltration %, and a **throttle** switch (uses `Throttle()`, shows cooldown).
 - Power room (PowerRoom): step 1 had six feeder kiosks and a panel display; task C1 (below) replaced them with the
   switchgear puzzle. Reading both high cables gives `PowerClue`.
@@ -276,8 +276,7 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
   **Built (C2).** The stream has a **burst rhythm** per run (12 half-second slots, 5 with a burst; `BurstRhythm`). The
   room's computer is the pull-out **console** of the console rack: `E` slides it out and seats the player (dark console look,
   always on, the clock runs; `Esc` stands up and the drawer shuts). **Uplink** shows the copy %, the throttle, dropped
-  links and a 12 s graph of the outgoing traffic with the rhythm (half height while throttled); **Trace** is a placeholder
-  until C5. The **throttle gamble** is at the cross-connect cabinet next to the console (FXC-1): `F` opens the glass door,
+  links and a 12 s graph of the outgoing traffic with the rhythm (half height while throttled); **Trace** is below (C5). The **throttle gamble** is at the cross-connect cabinet next to the console (FXC-1): `F` opens the glass door,
   ten jumpers have LEDs; one blinks in the stream's rhythm, the others each in their own (never like it, shifted or not);
   hold `E` 1 s to pull. Right: the throttle (x0.5 for 60 s, 120 s cooldown); no LED shows the rhythm until the switch is
   ready, then it is on another jumper and the cord is back. Wrong: a customer link drops (+3 %, x1.15 for 60 s, not
@@ -288,6 +287,14 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
 - C4: security account: the technician's login (password findable in the world, Password minigame as fallback), door
   log exclusions, his last messages, aisle doors locked until his access is granted.
 - C5: real **Trace** minigame (replaces the placeholder).
+
+  **Built (C5).** On the console. Three picks: the edge router, the core switch (the two cores and customers), the row
+  switch (one per hall row and customers). Every link shows its live graph on the same time axis as the uplink's, which
+  stays on top; the stream's link has the same burst rhythm, the others cannot be taken for it however shifted. On Hard
+  (not selectable yet) the relay node's row switch matches too but lags half a second: the source leads. A wrong pick:
+  "stream lost", back one hop and a strike; three strikes fail and lock Trace for 30 s (then a new one). Success gives the
+  hall-row clue ("Trace: row 2"). Core: `TraceHunt` (seeded; sizes in `RunTuning.Trace*`). The placeholder panel of step 1
+  is gone.
 - C6: real **Breach** minigame (replaces the placeholder).
 
   **Built (C6): the upload.** On screen it is titled UPLOAD. A square grid of hex bytes; the first pick is in the top row,

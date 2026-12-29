@@ -85,10 +85,9 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             station.Act(); // the first E looks inside
             Assert.IsTrue(station.HasInspected);
-            Assert.IsFalse(director.Panel.IsOpen, "looking inside does not connect");
+            Assert.IsFalse(director.Tablet.Tablet.Link.IsConnected, "looking inside does not connect");
             station.Act();
             Assert.IsTrue(director.Tablet.Tablet.Link.IsConnected, "the connection plugs the tablet in; the Breach runs on it");
-            Assert.IsFalse(director.Panel.IsOpen);
             director.DebugSolvePlaceholder();
             Assert.AreEqual(RackStage.Connected, station.Stage);
             station.Act();

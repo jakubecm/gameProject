@@ -35,7 +35,6 @@ namespace ColdShutdown.Runtime
         private bool flowHooked;
         private RunTexts texts;
         private RunOverlay overlay;
-        private PlaceholderMinigamePanel panel;
         private HeldTablet tablet;
         private HeldTools hands;
         private ChatScript chatScript;
@@ -72,8 +71,6 @@ namespace ColdShutdown.Runtime
         public float Now => state != null ? state.ElapsedSeconds : 0f;
 
         public RunOverlay Overlay => overlay;
-
-        public PlaceholderMinigamePanel Panel => panel;
 
         public IrThermometer Thermometer => thermometer;
 
@@ -172,9 +169,6 @@ namespace ColdShutdown.Runtime
             overlay = new GameObject("Run Overlay").AddComponent<RunOverlay>();
             overlay.transform.SetParent(transform, false);
             overlay.Init(this);
-            panel = new GameObject("Minigame Panel").AddComponent<PlaceholderMinigamePanel>();
-            panel.transform.SetParent(transform, false);
-            panel.Init(this);
             thermometer = new GameObject("IR Thermometer").AddComponent<IrThermometer>();
             thermometer.transform.SetParent(transform, false);
             thermometer.Init(this);
@@ -569,7 +563,6 @@ namespace ColdShutdown.Runtime
         {
             // Before the end screen freezes the game: the tablet lets go of its own pause.
             if (tablet != null) tablet.Lower();
-            panel.CloseSilently();
             overlay.HideAll();
             uiDepth = 0;
         }
@@ -612,7 +605,7 @@ namespace ColdShutdown.Runtime
             if (IsPlaying) state.AddExfiltration(amount);
         }
 
-        /// <summary>Solves the minigame that is open (the panel's, the tablet's Link or the console's Trace), if any. Returns false when none is open.</summary>
+        /// <summary>Solves the minigame that is open (the tablet's Link or the console's Trace), if any. Returns false when none is open.</summary>
         public bool DebugSolvePlaceholder()
         {
             if (tablet != null && tablet.Tablet.Link.IsConnected)
@@ -620,13 +613,8 @@ namespace ColdShutdown.Runtime
                 tablet.Tablet.Link.Solve();
                 return true;
             }
-            if (Console != null && Console.IsInUse && Console.Desktop.IsOpen(Console.Trace))
-            {
-                Console.Trace.Finish(true);
-                return true;
-            }
-            if (!panel.IsOpen) return false;
-            panel.Solve();
+            if (Console == null || !Console.IsInUse || !Console.Desktop.IsOpen(Console.Trace)) return false;
+            Console.Trace.Solve();
             return true;
         }
     }

@@ -31,10 +31,6 @@ namespace ColdShutdown.Runtime
         public string loadFull;
         public string[] wrongDisconnectMessages;
         public string stationLockedPrompt;
-        public string minigameClose;
-        public string minigameSolve;
-        public string minigameFail;
-        public string minigamePlaceholderNote;
         public string uploadTitle;
         public string uploadBuffer;
         public string uploadKill;
@@ -48,7 +44,17 @@ namespace ColdShutdown.Runtime
         public string breachLockedMessage;
 
         public string traceTitle;
-        public string traceDescription;
+        public string traceReference;
+        public string traceHopEdge;
+        public string traceHopCore;
+        public string traceHopRow;
+        public string traceStrikes;
+        public string traceFollow;
+        public string traceLost;
+        public string traceEdgeName;
+        public string traceCoreName;
+        public string traceRowName;
+        public string traceCustomerName;
         public string traceDoneLabel;
         public string traceLockedMessage;
         public string hallRowClue;

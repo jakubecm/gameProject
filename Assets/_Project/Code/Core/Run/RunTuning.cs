@@ -87,6 +87,16 @@ namespace ColdShutdown.Core
 
         public BreachSize BreachHard = new BreachSize(6, 7, 4, 2);
 
+        /// <summary>Links per hop, strikes and the relay's lag per difficulty (the trace at the network room's console).</summary>
+        public TraceSize TraceEasy = new TraceSize(3, 3, 3, 3);
+
+        public TraceSize TraceNormal = new TraceSize(3, 4, 4, 3);
+
+        public TraceSize TraceHard = new TraceSize(4, 4, 4, 3, BurstRhythm.SlotSeconds);
+
+        public TraceSize TraceFor(Difficulty difficulty) =>
+            difficulty == Difficulty.Easy ? TraceEasy : difficulty == Difficulty.Hard ? TraceHard : TraceNormal;
+
         public BreachSize BreachFor(Difficulty difficulty) =>
             difficulty == Difficulty.Easy ? BreachEasy : difficulty == Difficulty.Hard ? BreachHard : BreachNormal;
 
@@ -168,6 +178,9 @@ namespace ColdShutdown.Core
             if (StationLockSeconds < 0f || NetworkCutSeconds < 0f || PowerCutSeconds < 0f) throw new ArgumentException("Station times cannot be negative.");
             if (ClampSettleSeconds.Min <= 0f) throw new ArgumentException("ClampSettleSeconds must be above zero.");
             if (ClampReach <= 0f) throw new ArgumentException("ClampReach must be above zero.");
+            TraceEasy.Validate();
+            TraceNormal.Validate();
+            TraceHard.Validate();
             BreachEasy.Validate();
             BreachNormal.Validate();
             BreachHard.Validate();

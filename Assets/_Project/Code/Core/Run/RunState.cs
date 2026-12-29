@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ColdShutdown.Core
 {
@@ -65,6 +66,8 @@ namespace ColdShutdown.Core
         private float lastExfiltration;
         private readonly Dictionary<RackId, BreachPuzzle> uploads = new Dictionary<RackId, BreachPuzzle>();
         private readonly Dictionary<RackId, int> uploadCounts = new Dictionary<RackId, int>();
+        private TraceHunt trace;
+        private int traces;
 
         public RunState(RunCase runCase, RunTuning tuning = null)
         {
@@ -196,6 +199,20 @@ namespace ColdShutdown.Core
                 if (Clock.IsComplete) End(RunPhase.Lost, RunEndReason.ExfiltrationComplete);
             }
             return result;
+        }
+
+        /// <summary>
+        /// The trace at the console: the same one as long as it is not finished (walking away is no new try); after a fail the next one is new.
+        /// </summary>
+        public TraceHunt OpenTrace()
+        {
+            RequirePlaying("start a trace");
+            if (trace != null && trace.State != TraceState.Failed) return trace;
+
+            var rows = Case.Nodes.Select(node => node.Row).Distinct().OrderBy(row => row).ToList();
+            var tuning = Case.Tuning;
+            int seed = unchecked(Seed * 613 + 29 + traces++);
+            return trace = TraceHunt.Create(tuning.TraceFor(tuning.Difficulty), rows, Case.RogueNode.Row, Case.RelayNode.Row, Case.StreamRhythm, seed);
         }
 
         /// <summary>
