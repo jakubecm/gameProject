@@ -54,6 +54,15 @@ namespace ColdShutdown.Core
         /// together, with optical distribution frames, copper patch racks, the cross-connect cabinets and the entry point of the outside cables.
         /// </summary>
         MeetMeRoom = 14,
+
+        /// <summary>Workshop (small room, technical): the technician's workbench and locker, shelves of spare parts and the tool cage.</summary>
+        Workshop = 15,
+
+        /// <summary>Fire suppression control (small room, technical): the alarm and gas release panels and the inert-gas cylinders.</summary>
+        FireSuppression = 16,
+
+        /// <summary>UPS and battery room (small room, technical).</summary>
+        UpsRoom = 17,
     }
 
     public static class RoomTypeExtensions
@@ -61,7 +70,8 @@ namespace ColdShutdown.Core
         /// <summary>
         /// The character of a room type in the world map text (<see cref="WorldMapText"/>) and the debug menu: every corridor shape is
         /// <c>C</c> (the shape follows from its neighbours), <c>E</c> lift end, <c>O</c> office, <c>G</c> security office, <c>P</c> power
-        /// room, <c>V</c> cooling plant, <c>S</c> storage room, <c>M</c> meet-me room, <c>H</c> hall.
+        /// room, <c>V</c> cooling plant, <c>S</c> storage room, <c>M</c> meet-me room, <c>W</c> workshop, <c>F</c> fire suppression
+        /// control, <c>U</c> UPS and battery room, <c>H</c> hall.
         /// </summary>
         public static char Symbol(this RoomType type)
         {
@@ -80,6 +90,9 @@ namespace ColdShutdown.Core
                 case RoomType.CoolingPlant: return 'V';
                 case RoomType.StorageRoom: return 'S';
                 case RoomType.MeetMeRoom: return 'M';
+                case RoomType.Workshop: return 'W';
+                case RoomType.FireSuppression: return 'F';
+                case RoomType.UpsRoom: return 'U';
                 case RoomType.LiftEnd: return 'E';
                 default: return '?';
             }

@@ -287,6 +287,10 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
 
 **Phase E - Map**: the room changes above (WorldMap.asset, room templates, ROOMS.md).
 
+  **Built (E).** One break room, one storage room and three new rooms, looks only: the Workshop (its tool cage is empty and
+  unlocked; the tools stay on the storage-room bench until B2), Fire suppression control (panel parts are named for later)
+  and the UPS / battery room.
+
 **Phase F - The technician** (the chaser).
 
 After every task: play two or three full runs, time them (Normal should take 15-20 minutes) and write down what was boring

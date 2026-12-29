@@ -169,6 +169,15 @@ namespace ColdShutdown.Editor
 
         // Meet-me room: the yellow single-mode patch cords.
         FibreCord,
+        // Workshop, fire suppression and UPS rooms: the pegboard, battery cases, and drawn pictures (safety signs, the hall plan,
+        // the technician's dog photo and calendar).
+        PegboardBoard,
+        BatteryCase,
+        SafetySigns,
+        HallPlanPrint,
+        DogPhoto,
+        CalendarPage,
+        CylinderGreen,
     }
 
     /// <summary>
@@ -349,6 +358,14 @@ namespace ColdShutdown.Editor
             { SurfaceMaterial.LiftCeiling, new Look(Color.white, 0.85f, 0.35f) },
             { SurfaceMaterial.Coffee, new Look(new Color(0.13f, 0.065f, 0.03f), 0f, 0.92f) },
             { SurfaceMaterial.FibreCord, new Look(new Color(0.97f, 0.78f, 0.04f), 0f, 0.55f) },
+            { SurfaceMaterial.PegboardBoard, new Look(new Color(0.62f, 0.5f, 0.34f), 0f, 0.15f) },
+            { SurfaceMaterial.BatteryCase, new Look(new Color(0.11f, 0.14f, 0.2f), 0.1f, 0.4f) },
+            { SurfaceMaterial.SafetySigns, new Look(Color.white, 0f, 0.3f) },
+            { SurfaceMaterial.HallPlanPrint, new Look(Color.white, 0f, 0.15f) },
+            { SurfaceMaterial.DogPhoto, new Look(Color.white, 0f, 0.35f) },
+            { SurfaceMaterial.CalendarPage, new Look(Color.white, 0f, 0.1f) },
+            // The bright green of an inert-gas cylinder's shoulder (paint, unlike the glowing SafetyGreen of the status lights).
+            { SurfaceMaterial.CylinderGreen, new Look(new Color(0.06f, 0.42f, 0.2f), 0.1f, 0.45f) },
         };
 
         public static string PathOf(SurfaceMaterial surface) => $"{Folder}/M_{surface}.mat";
@@ -373,7 +390,8 @@ namespace ColdShutdown.Editor
                 || surface == SurfaceMaterial.ExitSignFace || surface == SurfaceMaterial.PhotoPicture || surface == SurfaceMaterial.DialFace || surface == SurfaceMaterial.PlantLabels || surface == SurfaceMaterial.MeetLabels || surface == SurfaceMaterial.PowerDialFace
                 || surface == SurfaceMaterial.CeilingTile600 || surface == SurfaceMaterial.RackGlow || surface == SurfaceMaterial.TrayPerforated || surface == SurfaceMaterial.FloorTilePerforated
                 || surface == SurfaceMaterial.LiftCeiling || surface == SurfaceMaterial.RackMesh || surface == SurfaceMaterial.ServerHoneycomb
-                || surface == SurfaceMaterial.ChassisVent || surface == SurfaceMaterial.UpsDisplay || surface == SurfaceMaterial.DeviceDisplays || surface == SurfaceMaterial.LiftFloor) ApplyTextures();
+                || surface == SurfaceMaterial.ChassisVent || surface == SurfaceMaterial.UpsDisplay || surface == SurfaceMaterial.DeviceDisplays || surface == SurfaceMaterial.LiftFloor
+                || surface == SurfaceMaterial.SafetySigns || surface == SurfaceMaterial.HallPlanPrint || surface == SurfaceMaterial.DogPhoto || surface == SurfaceMaterial.CalendarPage) ApplyTextures();
             return material;
         }
 
@@ -434,6 +452,17 @@ namespace ColdShutdown.Editor
             var labels = Get(SurfaceMaterial.PlantLabels);
             labels.SetTexture("_BaseMap", LoadTexture($"{TextureFolder}/T_PlantLabels.png"));
             EditorUtility.SetDirty(labels);
+
+            foreach (var (surface, file) in new[]
+            {
+                (SurfaceMaterial.SafetySigns, "T_SafetySigns"), (SurfaceMaterial.HallPlanPrint, "T_HallPlan"),
+                (SurfaceMaterial.DogPhoto, "T_DogPhoto"), (SurfaceMaterial.CalendarPage, "T_Calendar"),
+            })
+            {
+                var drawn = Get(surface);
+                drawn.SetTexture("_BaseMap", LoadTexture($"{TextureFolder}/{file}.png"));
+                EditorUtility.SetDirty(drawn);
+            }
 
             var meetLabels = Get(SurfaceMaterial.MeetLabels);
             meetLabels.SetTexture("_BaseMap", MeetLabelTexture());

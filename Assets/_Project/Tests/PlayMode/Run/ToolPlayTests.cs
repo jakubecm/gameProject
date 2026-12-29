@@ -126,7 +126,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
                 // Carried: down by the side, well below the eyes.
                 controller.SetView(yaw, 0f);
                 yield return new WaitForSeconds(0.5f);
-                yield return new WaitForEndOfFrame();
+                yield return null; // the last frame's final pose (WaitForEndOfFrame never comes in batch mode)
                 Assert.Less(Vector3.Distance(hand.position, model.position), 0.14f, $"{tool} is not in the hand while carried");
                 Assert.Less(model.position.y, eyes.position.y - 0.45f, $"{tool} is carried too high");
 
@@ -136,7 +136,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
                 {
                     controller.SetView(yaw, pitch);
                     yield return new WaitForSeconds(0.5f);
-                    yield return new WaitForEndOfFrame();
+                    yield return null; // the last frame's final pose (WaitForEndOfFrame never comes in batch mode)
                     Assert.Less(Vector3.Distance(hand.position, model.position), 0.14f, $"{tool} is not in the hand at pitch {pitch}");
                     var seen = eyes.InverseTransformPoint(model.position);
                     Assert.That(seen.z, Is.InRange(0.1f, 0.45f), $"{tool} is not in front of the eyes at pitch {pitch}: {seen}");
@@ -152,20 +152,21 @@ namespace ColdShutdown.Tests.PlayMode.Run
             yield return StartRun();
             yield return new WaitForSeconds(0.5f);
             var controller = Object.FindAnyObjectByType<FirstPersonController>();
+            yield return Until(() => controller.IsGrounded, "the player to stand on the floor");
             var head = controller.GetComponentInChildren<PlayerCharacterAnimator>().GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Head);
             var eyes = Object.FindAnyObjectByType<Interactor>().transform;
             float ground = controller.transform.position.y;
             float standing = head.position.y - eyes.position.y;
 
             float highest = float.MinValue, rose = 0f;
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
+            // The controller itself: the reader ignores the keys while the cursor is not locked, which it never is in batch mode.
+            controller.Simulate(new PlayerCommand { Jump = true }, 1f / 60f);
             float start = Time.time;
             while (Time.time - start < 1.2f)
             {
-                yield return new WaitForEndOfFrame();
+                yield return null; // the last frame's final pose (WaitForEndOfFrame never comes in batch mode)
                 highest = Mathf.Max(highest, head.position.y - eyes.position.y);
                 rose = Mathf.Max(rose, controller.transform.position.y - ground);
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             }
             Assert.Greater(rose, 0.4f, "the player jumped");
             Assert.Less(highest, standing + 0.15f, "the head comes up towards the camera in the jump");

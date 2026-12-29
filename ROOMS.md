@@ -17,7 +17,8 @@ of 12 x 12 m cells, **north at the top**, one character per cell, spaces optiona
 | `C` | corridor (shape and turn follow from its neighbours) |
 | `D` | corridor with a door into the hall next to it |
 | `E` | lift end, the start (exactly one) |
-| `O` `G` `P` `V` `S` `M` | office, security office, power room, cooling plant, storage room, meet-me room |
+| `O` `G` `P` `V` `S` `M` | office (the break room), security office, power room, cooling plant, storage room, meet-me room |
+| `W` `F` `U` | workshop, fire suppression control, UPS and battery room |
 | `H` | hall (one filled rectangle) |
 
 Rules: neighbouring corridors connect; a room or the lift end gets one door into a neighbouring corridor (north first,
@@ -31,17 +32,18 @@ the map and rebuilds `Sandbox_B`). Current map (`Sandbox_B` shows exactly this):
 . O C H H C V
 . . D H H D P
 . . C H H C M
-C C C D C C O
-. S S E O . .
+C C C D C C U
+. W S E F . .
 ```
 
 The 2 x 3 hall (A1-B3) sits in a ring of corridors on its west, south and east side (the north is the outer wall) with
 three doors into it: the main one south (`D` at (3, 1)), straight ahead of the lift (`E` at (3, 0)), and one each on
-the west and east side. Off the ring: the security office at the north end of the west wing and an office
-off the same corridor cell, the technical wing on the east side next to the hall it serves (cooling plant, power room, meet-me room), the two storage rooms
-west of the lift (goods in), and offices east of the lift and at the east end of the south corridor. Corridor shapes: 3 crosses, 6 T,
-1 straight, 1 corner, 1 dead end (the west end of the south corridor), the lift end. Rooms: 3 offices, 2 storage
-rooms, 1 security office, power room, cooling plant and meet-me room.
+the west and east side. Off the ring: the security office at the north end of the west wing and the break room (the only
+office) off the same corridor cell, the technical wing on the east side next to the hall it serves (cooling plant, power
+room, meet-me room, UPS and battery room), the workshop and the storage room west of the lift, and fire suppression
+control east of it. Corridor shapes: 3 crosses, 6 T, 1 straight, 1 corner, 1 dead end (the west end of the south
+corridor), the lift end. Rooms: one each of break room, security office, power room, cooling plant, storage room,
+meet-me room, workshop, fire suppression control and UPS room.
 
 ## Cell contract (all pieces)
 
@@ -87,6 +89,9 @@ rooms, 1 security office, power room, cooling plant and meet-me room.
 | 7 | `CoolingPlant` | small room, technical | S | 1 | V |
 | 12 | `StorageRoom` | small room, technical | S | 1 | S |
 | 14 | `MeetMeRoom` | small room, technical | S | 1 | M |
+| 15 | `Workshop` | small room, technical | S | 1 | W |
+| 16 | `FireSuppression` | small room, technical | S | 1 | F |
+| 17 | `UpsRoom` | small room, technical | S | 1 | U |
 | 3 | `Hall` | the hall (one room over its rectangle of cells) | any | 1 | H |
 
 Prefabs: layout 1 = `Room_<Type>.prefab`, others `Room_<Type>_Layout<n>.prefab` (only corner 2, T 2-4). Every room has
@@ -124,7 +129,8 @@ one layout; the corridor variants only move the fire kit and are chosen automati
   corridor cell / small room; extinguisher + call point (top at 1.37 m) by the exit; `CeilingSpeaker` in every suspended
   ceiling (none in the hall); light switch 80 x 80 mm (centre 1.33 m), one per room door / corridor cell / hall door.
   **Hand-height fittings share one top edge, `Props.FittingTopHeight` = 1.37 m:** manual call points and the gas release station (centre 1.324 m),
-  light switches (centre 1.33 m) and RFID readers (centre 1.3075 m). The lifts' landing call panels (180 mm tall, centre 1.26 m) end 2 cm lower, at 1.35 m.
+  light switches (centre 1.33 m), RFID readers (centre 1.3075 m) and the gas release panel of the fire suppression room (0.56 m
+  tall, centre 1.09 m). The lifts' landing call panels (180 mm tall, centre 1.26 m) end 2 cm lower, at 1.35 m.
 - **Doors:** every connected opening into a room has a `RoomDoor` (component `AutoSlidingDoor`; glass, bi-parting, photo cells, reader with
   LED both sides (top edge 1.37 m), exit sign on the room side only). All unlocked at start (`IsLocked` is game logic). No decorative
   doors; the only non-working door is the storage room's `FreightLift`.
@@ -154,7 +160,7 @@ at z = 1.5 (`LiftWallFace`) with the 1.1 x 2.1 m door opening, `ShaftBack` block
 prop on the landing (car 1.6 x 1.5 x 2.3 m, working door; brushed-steel `LiftCeiling` with one recessed square `LiftCeilingLight` in the middle). Dressed like a dead end (fire kit in its arm); its grille and
 switch sit in the middle of the west wall of the crossing.
 
-## Small rooms (all six)
+## Small rooms (all nine)
 
 - Strict 6 x 6 m square by the south door: interior x ±2.9 (`SmallRoomHalfWidth`), z -5.8 to 0 (`SmallRoomBackWall`);
   `Structure/BackWall`, `SideWall_W/E` full height; the rest of the cell is built up.
@@ -228,6 +234,33 @@ switch sit in the middle of the west wall of the crossing.
   double row of 2 x 2 in the middle (z -1.9 / -2.9). Every shelf reachable from an aisle ≥ 0.9 m.
 - `FreightLift` on the east wall (z -3.55), never opens; yellow keep-clear `Hatching` in front from x 1.6 to the wall.
 
+### Workshop (`Workshop`)
+
+- Back wall: `Workbench` (centre x -0.75) with the `Pegboard` of hand tools above it; on the bench, west to east, `BenchVise`,
+  `SolderingStation`, `ImplantCharger`, `WireSpools`.
+- North-east corner: `ToolCage` with its keypad, in `Structure` (task B2 locks it and puts the tools in it: parts `CageDoor`,
+  `Keypad`, `KeypadDisplay`, empty `ToolSlot_IrThermometer` / `ToolSlot_ClampMeter`). Nothing is in it yet: the tools still
+  lie on the bench in the storage room.
+- West wall: 3 `Shelf` (z -1.4 / -2.45 / -3.5) with `SpareParts` and cardboard boxes.
+- East wall: `TechnicianLocker` (z -3.0), its door open, his dog's photo on the shelf inside; `WallCalendar` (z -2.0).
+  These are lore for later, as is the implant charger.
+
+### Fire suppression control (`FireSuppression`)
+
+- Back wall: `GasCylinderBank` (7 inert-gas cylinders on a manifold with two gauges), the gas pipe leaving it up through the
+  ceiling, keep-clear `Hatching` in front.
+- West wall: `FireAlarmPanel` (z -1.9, centre 1.4 m; zone lights `Zone_1`-`Zone_6`) and `HallPlanPoster` (z -3.1).
+- East wall: `GasReleasePanel` (z -2.2): status display, HOLD and ABORT buttons, manual release under a glass cover.
+- The two panels are in `Structure` and their parts are named, to become interactive later; no gameplay yet.
+- `SignInertGas` above each panel.
+
+### UPS and battery room (`UpsRoom`)
+
+- Back wall: 3 `UpsCabinet` side by side.
+- Side walls: 2 `BatteryRack` each (z -1.7 / -3.0), red and black DC cables from each up to a cable tray over the row
+  (`Tray_W`, `Tray_E`, floor at 2.3 m, from z -3.65 to the back wall).
+- East wall: `VentUnit` (z -4.45, high). West wall: `SignHighVoltage` and `SignBattery` near the door.
+
 ## Server hall (`Hall`)
 
 **One room** over a rectangle of cells (no partitions), made of 12 x 12 m tiles so it keeps the grid. Node codes:
@@ -300,6 +333,7 @@ One fixed setting (no quality levels, no adapting to the graphics card, nothing 
 
 `Tests/EditMode/Rooms`: `RoomPrefabTests` (prefab + definition per type, meet-me room contents, door frames, ceiling height, light count and
 settings, nothing in openings/walkways/pockets/slots/terminal space, inside the interior, safety counts, small rooms
-square, technical rooms without ceiling, chairs have room, props do not overlap), `HallKitTests` (walkways, aisle
+square, technical rooms without ceiling, chairs have room, props do not overlap, the contents of the workshop, fire
+suppression and UPS rooms), `HallKitTests` (walkways, aisle
 closed, door path, rack slots, services above signs, no water/outlets, cameras only hanging, one light per walkway segment
 clear of everything on the ceiling), `AutoSlidingDoorTests`, `RackTests` (only the door offers to open), `LevelBuilderTests`, `MainSceneTests`; Core: `WorldMapTextTests`, `RoomRulesTests`, `HallPlanTests`.

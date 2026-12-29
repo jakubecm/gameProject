@@ -112,6 +112,31 @@ namespace ColdShutdown.Editor
         ServiceTablet,
         IrThermometer,
         ClampMeter,
+
+        // Workshop
+        Workbench,
+        Pegboard,
+        BenchVise,
+        SolderingStation,
+        WireSpools,
+        SpareParts,
+        ToolCage,
+        TechnicianLocker,
+        WallCalendar,
+        ImplantCharger,
+
+        // Fire suppression control
+        FireAlarmPanel,
+        GasReleasePanel,
+        GasCylinderBank,
+        HallPlanPoster,
+        SignInertGas,
+
+        // UPS and battery room
+        BatteryRack,
+        VentUnit,
+        SignHighVoltage,
+        SignBattery,
     }
 
     /// <summary>Marks the static method <c>void Build(Transform root)</c> that builds a <see cref="Prop"/>.</summary>

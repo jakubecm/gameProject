@@ -55,6 +55,9 @@ namespace ColdShutdown.Core
                 case RoomType.CoolingPlant:
                 case RoomType.StorageRoom:
                 case RoomType.MeetMeRoom:
+                case RoomType.Workshop:
+                case RoomType.FireSuppression:
+                case RoomType.UpsRoom:
                     return South;
                 default: return AllSides;
             }
@@ -72,7 +75,8 @@ namespace ColdShutdown.Core
         /// </summary>
         public static bool IsSmallRoom(RoomType type) =>
             type == RoomType.Office || type == RoomType.SecurityOffice || type == RoomType.PowerRoom ||
-            type == RoomType.CoolingPlant || type == RoomType.StorageRoom || type == RoomType.MeetMeRoom;
+            type == RoomType.CoolingPlant || type == RoomType.StorageRoom || type == RoomType.MeetMeRoom || type == RoomType.Workshop ||
+            type == RoomType.FireSuppression || type == RoomType.UpsRoom;
 
         /// <summary>
         /// How many fixed layouts (prefabs) a type has: one for every room; for corridors one per arm

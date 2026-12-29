@@ -75,7 +75,8 @@ namespace ColdShutdown.Editor
 
         /// <summary>Technical rooms: no suspended ceiling, epoxy floor, services exposed.</summary>
         public static bool IsTechnicalRoom(RoomType type) =>
-            type == RoomType.PowerRoom || type == RoomType.CoolingPlant || type == RoomType.StorageRoom || type == RoomType.MeetMeRoom;
+            type == RoomType.PowerRoom || type == RoomType.CoolingPlant || type == RoomType.StorageRoom || type == RoomType.MeetMeRoom ||
+            type == RoomType.Workshop || type == RoomType.FireSuppression || type == RoomType.UpsRoom;
 
         private static float Wall => RoomContract.InteriorHalfSize;
 

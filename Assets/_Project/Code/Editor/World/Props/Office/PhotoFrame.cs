@@ -13,7 +13,10 @@ namespace ColdShutdown.Editor
         /// it up leaning back 12 degrees. The picture faces +Z; the pivot is on the desk under the frame's back edge.
         /// </summary>
         [Model(Prop.PhotoFrame)]
-        private static void BuildPhotoFrame(Transform root)
+        private static void BuildPhotoFrame(Transform root) => BuildFramedPicture(root, SurfaceMaterial.PhotoPicture);
+
+        /// <summary>The desk photo frame with the picture of <paramref name="pictureSurface"/> in it.</summary>
+        private static void BuildFramedPicture(Transform root, SurfaceMaterial pictureSurface)
         {
             const float width = 0.15f;
             const float height = 0.2f;
@@ -54,10 +57,10 @@ namespace ColdShutdown.Editor
             float margin = inner + 0.012f;
             float pictureZ = mountZ - 0.0015f;
             var picture = new MeshBuilder();
-            picture.AddPanel(new Vector3(-width / 2f + margin, margin, pictureZ), new Vector3(width / 2f - margin, margin, pictureZ),
-                new Vector3(width / 2f - margin, height - margin, pictureZ), new Vector3(-width / 2f + margin, height - margin, pictureZ), Vector3.forward,
+            picture.AddPanel(new Vector3(width / 2f - margin, margin, pictureZ), new Vector3(-width / 2f + margin, margin, pictureZ),
+                new Vector3(-width / 2f + margin, height - margin, pictureZ), new Vector3(width / 2f - margin, height - margin, pictureZ), Vector3.forward,
                 Vector2.zero, Vector2.right, Vector2.one, Vector2.up);
-            picture.Attach("Picture", frame, SurfaceMaterial.PhotoPicture);
+            picture.Attach("Picture", frame, pictureSurface);
             // The white mount is four strips round the picture, which sits a millimetre and a half behind its opening.
             var mountFrame = new MeshBuilder();
             float m0 = inner - 0.003f;

@@ -15,7 +15,8 @@ The rogue AI talks to the player only via short text messages on terminals.
 **Full design, terms, case rules and the step-by-step build plan: `docs/core-loop.md` (the source of truth for the loop).**
 
 - **There is exactly one map**, hand-designed by Developer B: a text grid of rooms (`Data/WorldMap.asset`), every room
-  one 12 x 12 m cell, the hall one room over a rectangle of cells. Models are the building blocks of rooms; each room
+  one 12 x 12 m cell, the hall one room over a rectangle of cells. Rooms: break room (the only office), security office,
+  power, cooling, storage, meet-me (network), workshop, fire suppression control, UPS / battery. Models are the building blocks of rooms; each room
   type has one prepared layout (template); the map arranges the rooms. Everything is generated from code by editor tools.
 - Engine: Unity 6.6 LTS, URP (Forward+), PC (Windows), Input System package.
 - Team: Developer A = systems (run state, clues/deduction, minigames Password + Breach, player);

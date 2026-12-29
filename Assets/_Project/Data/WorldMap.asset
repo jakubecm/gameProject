@@ -16,7 +16,9 @@ MonoBehaviour:
 
     # C corridor, D corridor with a door into the hall, E lift end (start), O office, G security office,
 
-    # P power room, V cooling plant, S storage room, M meet-me room (at most one), H hall, . empty.
+    # P power room, V cooling plant, S storage room, M meet-me room (at most one), W workshop,
+
+    # F fire suppression control, U UPS and battery room, H hall, . empty.
 
     . . G . . . .
 
@@ -26,8 +28,8 @@ MonoBehaviour:
 
     . . C H H C M
 
-    C C C D C C O
+    C C C D C C U
 
-    . S S E O . .
+    . W S E F . .
 
 '

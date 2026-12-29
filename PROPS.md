@@ -110,7 +110,7 @@ painted floor lines and hatching; conduits (painted tube, chrome rosette).
 
 | Prop | Model | Used |
 |---|---|---|
-| `Shelf` [Storage] | boltless galvanised shelving 1.0 x 1.8 x 0.4, slotted angle posts, 4 chipboard boards in C channels (board tops 0.10 / 0.62 / 1.14 / 1.66) | storage room (15) |
+| `Shelf` [Storage] | boltless galvanised shelving 1.0 x 1.8 x 0.4, slotted angle posts, 4 chipboard boards in C channels (board tops 0.10 / 0.62 / 1.14 / 1.66) | storage room (15), workshop (3) |
 | `BoxLidCube` [Storage] | lidded box 0.28 x 0.28 x 0.28 | shelves |
 | `BoxLidFlat` [Storage] | lidded box 0.28 x 0.14 x 0.28 | shelves |
 | `BoxCartonCube` [Storage] | shipping carton 0.30 cube, flap seam, handle holes | shelves |
@@ -122,8 +122,42 @@ painted floor lines and hatching; conduits (painted tube, chrome rosette).
 |---|---|---|
 | `Transformer` [Power] | cast-resin transformer in enclosure 2.0 x 2.2 x 1.2: louvers, inspection window (core + 3 coils), control panel (LCD: transformer, winding temperature, load), rating plate, HV warning, cable duct to the ceiling | power room (2) |
 | `Switchgear` [Power] | LV switchgear 0.8 x 2.2 x 0.6: instrument door with control panel (LCD: board voltage, frequency, current), 3 breaker doors (molded-case breaker, rotary knob), busbar duct up; green (on) and red (off) pilot lamps, both lit LEDs; no meters | power room (2) |
-| `UpsCabinet` [Power] | UPS 0.6 x 2.0 x 0.8 graphite: two vents, control panel (LCD: online, output voltage and frequency, load), tag, green status strip, handle | power room (2) |
+| `UpsCabinet` [Power] | UPS 0.6 x 2.0 x 0.8 graphite: two vents, control panel (LCD: online, output voltage and frequency, load), tag, green status strip, handle | power room (2), UPS room (3) |
 | `PowerMeterPanel` [Power] | 6 large kW dials (`T_PowerDial`) in 2 x 3 on a rounded board, trunking to the ceiling; clue display (`AnalogGauge` planned) | power room back wall |
+
+## Workshop
+
+| Prop | Model | Used |
+|---|---|---|
+| `Workbench` [Workshop] | steel-framed bench 1.8 x 0.9 x 0.7, oak top, drawer unit, lower shelf (`Props.WorkbenchHeight`) | workshop |
+| `Pegboard` [Workshop] | perforated board 1.7 x 0.8 with hand tools and cable coils on it; pivot in the middle of its back | workshop, above the bench |
+| `BenchVise` [Workshop] | green bench vise | on the bench |
+| `SolderingStation` [Workshop] | station with dial, iron in its holder, sponge | on the bench |
+| `WireSpools` [Workshop] | three small spools of hook-up wire on a rod (not cable drums) | on the bench |
+| `ImplantCharger` [Workshop] | round inductive charging pad with a cable and a blue light (lore) | on the bench |
+| `SpareParts` [Workshop] | drives, fan modules and boxed parts for one shelf board; no collider | workshop shelves |
+| `ToolCage` [Workshop] | mesh cage 1.1 x 1.9 x 0.6 with a barred door (`CageDoor`), a keypad (`Keypad`, `KeypadDisplay`) and empty `ToolSlot_IrThermometer` / `ToolSlot_ClampMeter` | workshop corner |
+| `TechnicianLocker` [Workshop] | open one-door locker 0.5 x 1.85 x 0.5: shelf with the dog photo (`DogPhoto`, `T_DogPhoto`), work jacket, boots | workshop |
+| `WallCalendar` [Workshop] | December page with one day ringed (`T_Calendar`) | workshop |
+
+## Fire suppression
+
+| Prop | Model | Used |
+|---|---|---|
+| `FireAlarmPanel` [Fire] | alarm control panel: `Display`, six zone lights `Zone_1`-`Zone_6`, `Buttons`; pivot in the middle of its back | fire suppression control |
+| `GasReleasePanel` [Fire] | yellow 0.36 x 0.56 panel: `StatusDisplay`, `HoldButton`, `AbortButton`, `ManualRelease` under `GlassCover`, printed labels | fire suppression control |
+| `GasCylinderBank` [Fire] | 7 inert-gas cylinders (red, bright green shoulders) in a rack, hoses to a manifold with 2 gauges, 2.2 x 2.05 x 0.42 (`Props.ManifoldHeight`, `Props.ManifoldEnd`) | fire suppression control |
+| `HallPlanPoster` [Fire] | framed printed plan of the hall with the gas zones (`T_HallPlan`) | fire suppression control |
+| `SignInertGas` [Safety] | 0.4 x 0.3 warning sign (`T_SafetySigns`) | fire suppression control (2) |
+| `SignHighVoltage` [Safety] | the same, high voltage | UPS room |
+| `SignBattery` [Safety] | the same, battery room | UPS room |
+
+## UPS and battery room
+
+| Prop | Model | Used |
+|---|---|---|
+| `BatteryRack` [Power] | open steel rack 1.2 x 1.75 x 0.55: 4 tiers of 6 battery blocks with copper links (`Props.BatteryRackHeight`) | UPS room (4) |
+| `VentUnit` [Services] | wall ventilation unit with louvres and a run light | UPS room |
 
 ## Meet-me room
 
@@ -190,13 +224,15 @@ most one switch (never at the top); the top unit is always a server (disk or clo
 
 | Thing | Only in |
 |---|---|
-| shelving, cardboard boxes | storage room |
-| lockers, locker bench | security office |
-| transformers, switchgear, UPS | power room |
+| shelving, cardboard boxes | storage room, workshop |
+| lockers, locker bench | security office (the technician's own locker: workshop) |
+| transformers, switchgear | power room |
+| UPS cabinets | power room, UPS room |
+| battery racks | UPS room |
 | heat exchangers, pumps, tanks, air handler, expansion vessel | cooling plant |
 | racks | hall pods, security office (2) |
 | optical frames, copper patch racks, cross-connect cabinets, entry point, fibre pipe | meet-me room |
-| coffee corner, fridge, TV, meeting table, printer, filing cabinets | office |
+| coffee corner, fridge, TV, meeting table, printer, filing cabinets | office (the break room) |
 | on desks | monitors, keyboard, mouse, papers, mugs, photo — never boxes, binders or laptops |
 | never anywhere | service carts, laptops, cable drums, binders, emergency lights, decorative/hinged doors, roller shutters |
 
@@ -205,7 +241,8 @@ most one switch (never at the top); the top unit is always a server (disk or clo
 Generated by `Surfaces` (`World/Building/Surfaces.cs`) (rewritten by every Create Preview Scene): `T_PcVent`, `T_ExtinguisherLabel`,
 `T_SpeakerGrille`, `T_RackGrille`, `T_TraySlots`, `T_RackGlow`, `T_CeilingTile600`, `T_LiftCeiling`, `T_FloorTilePerforated`,
 `T_ServerHoneycomb`, `T_ChassisVent`, `T_UpsDisplay`. Drawn files (edit the PNG): `T_MonitorScreen`, `T_ChairQuilt`, `T_PaperPage`,
-`T_ExitSign`, `T_PhotoPicture`, `T_ThermometerDial`, `T_PowerDial`, `T_PlantLabels`. `T_RackPerforation` is unused.
+`T_ExitSign`, `T_PhotoPicture`, `T_ThermometerDial`, `T_PowerDial`, `T_PlantLabels`, `T_SafetySigns`, `T_HallPlan`, `T_DogPhoto`,
+`T_Calendar`. `T_RackPerforation` is unused.
 
 ## Surface materials (`SurfaceMaterial`, append only; agree on new slots with the other developer)
 
@@ -219,4 +256,4 @@ LockerPlate BenchWood BenchFrame PhotoPicture ValveNickel ValveSteel ValveGrip P
 SupportBlue DialFace PlantLabels MeetLabels RackDoor DeviceDisplays CastIron CabinetGrey GalvanisedSteel ShelfBoard Cardboard CardboardDark CardboardEdge
 ElectricGrey UpsGraphite ResinCoil PowerDialFace RackBlack RackMesh ServerBlack ServerSilver DriveBay LatchRed
 LedAmber ServerHoneycomb ChassisVent ServerVoid UpsDisplay SwitchFace TrayPerforated FloorTilePerforated Concrete DuctStainless ConduitViolet
-ConduitMagenta RackHandleLight CeilingTile600 RackGlow ConduitBrown ConduitGreen LiftCeiling Coffee LiftPanelSteel LiftButtonMetal LedWhite LiftDigitActive CoffeeButton FreightButtonMetal AisleFrame LedBlue LiftFloor FibreCord
+ConduitMagenta RackHandleLight CeilingTile600 RackGlow ConduitBrown ConduitGreen LiftCeiling Coffee LiftPanelSteel LiftButtonMetal LedWhite LiftDigitActive CoffeeButton FreightButtonMetal AisleFrame LedBlue LiftFloor FibreCord PegboardBoard BatteryCase SafetySigns HallPlanPrint DogPhoto CalendarPage CylinderGreen

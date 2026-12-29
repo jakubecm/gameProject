@@ -29,13 +29,14 @@ namespace ColdShutdown.Editor
         private const string DefaultMap =
             "# The one world map. North is at the top; one character per 12 x 12 m cell (format: WorldMapText).\n" +
             "# C corridor, D corridor with a door into the hall, E lift end (start), O office, G security office,\n" +
-            "# P power room, V cooling plant, S storage room, H hall, . empty.\n" +
+            "# P power room, V cooling plant, S storage room, M meet-me room, W workshop,\n" +
+            "# F fire suppression control, U UPS and battery room, H hall, . empty.\n" +
             ". . G . . . .\n" +
             ". O C H H C V\n" +
             ". . D H H D P\n" +
-            ". . C H H C .\n" +
-            "C C C D C C O\n" +
-            ". S S E O . .\n";
+            ". . C H H C M\n" +
+            "C C C D C C U\n" +
+            ". W S E F . .\n";
 
         [MenuItem("Tools/Cold Shutdown/Create Preview Scene")]
         public static void CreatePreviewScene()

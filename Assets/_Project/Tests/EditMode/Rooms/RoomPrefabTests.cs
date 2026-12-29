@@ -155,7 +155,7 @@ namespace ColdShutdown.Tests.EditMode.Rooms
         [Test]
         public void TechnicalRooms_HaveNoSuspendedCeiling()
         {
-            foreach (var (type, layout, path) in Layouts(new[] { RoomType.PowerRoom, RoomType.CoolingPlant, RoomType.StorageRoom, RoomType.MeetMeRoom }))
+            foreach (var (type, layout, path) in Layouts(new[] { RoomType.PowerRoom, RoomType.CoolingPlant, RoomType.StorageRoom, RoomType.MeetMeRoom, RoomType.Workshop, RoomType.FireSuppression, RoomType.UpsRoom }))
             {
                 var room = Instantiate(path);
                 Assert.IsFalse(room.transform.Find("Shell/SuspendedCeiling").gameObject.activeSelf, $"{type} layout {layout + 1} still has a suspended ceiling");
@@ -326,7 +326,7 @@ namespace ColdShutdown.Tests.EditMode.Rooms
         [Test]
         public void TechnicalRooms_HaveTwoBattensOnTheSprinklerAxesAndTwoShaftGrillesOppositeTheDoor()
         {
-            foreach (var (type, layout, path) in Layouts(new[] { RoomType.PowerRoom, RoomType.CoolingPlant, RoomType.StorageRoom, RoomType.MeetMeRoom }))
+            foreach (var (type, layout, path) in Layouts(new[] { RoomType.PowerRoom, RoomType.CoolingPlant, RoomType.StorageRoom, RoomType.MeetMeRoom, RoomType.Workshop, RoomType.FireSuppression, RoomType.UpsRoom }))
             {
                 var room = Instantiate(path);
                 string what = $"{type} layout {layout + 1}";
@@ -341,7 +341,7 @@ namespace ColdShutdown.Tests.EditMode.Rooms
                 var detector = room.transform.InverseTransformPoint(PropInstances(room, "SmokeDetector").Single().transform.position);
                 Assert.AreEqual(0f, detector.x, 0.01f, $"{what}: detector off the middle");
                 Assert.AreEqual(-3.0f, detector.z, 0.01f, $"{what}: detector off the middle");
-                if (type != RoomType.StorageRoom && type != RoomType.MeetMeRoom)
+                if (type == RoomType.PowerRoom || type == RoomType.CoolingPlant)
                 {
                     var panel = room.transform.InverseTransformPoint(PropInstances(room, type == RoomType.CoolingPlant ? "CoolingMeterPanel" : "PowerMeterPanel").Single().transform.position);
                     Assert.AreEqual(0f, panel.x, 0.01f, $"{what}: meter panel not opposite the door");
@@ -576,8 +576,8 @@ namespace ColdShutdown.Tests.EditMode.Rooms
             foreach (var (type, _, path) in Layouts(ShellRoomTypes))
             {
                 var room = Instantiate(path);
-                // Shelving only in the storage room, lockers and benches only in the security office.
-                if (type != RoomType.StorageRoom)
+                // Shelving only in the storage room and the workshop, the security lockers and benches only in the security office.
+                if (type != RoomType.StorageRoom && type != RoomType.Workshop)
                 {
                     Assert.IsEmpty(PropInstances(room, "Shelf"), $"{type} has shelving");
                 }
@@ -677,6 +677,78 @@ namespace ColdShutdown.Tests.EditMode.Rooms
             }
         }
 
+        private static Transform Part(GameObject room, string name) =>
+            room.GetComponentsInChildren<Transform>(true).FirstOrDefault(part => part.name == name);
+
+        [Test]
+        public void Workshop_HasTheBench_TheLocker_AndTheToolCageWithSlots()
+        {
+            foreach (var (_, _, path) in Layouts(new[] { RoomType.Workshop }))
+            {
+                var room = Instantiate(path);
+                foreach (var prop in new[] { "Workbench", "Pegboard", "BenchVise", "SolderingStation", "WireSpools", "ImplantCharger", "TechnicianLocker", "WallCalendar", "ToolCage" })
+                {
+                    Assert.AreEqual(1, PropInstances(room, prop).Count(), $"one {prop}");
+                }
+                Assert.GreaterOrEqual(PropInstances(room, "Shelf").Count(), 2, "shelves with spare parts");
+                Assert.IsNotEmpty(PropInstances(room, "SpareParts"));
+                // What task B2 will use, in the structure, not in the dressing.
+                var cage = PropInstances(room, "ToolCage").Single();
+                Assert.IsTrue(cage.transform.IsChildOf(room.transform.Find("Structure")));
+                foreach (var part in new[] { "CageDoor", "Keypad", "ToolSlot_IrThermometer", "ToolSlot_ClampMeter" }) Assert.IsNotNull(Part(cage, part), part);
+                Assert.IsNotNull(Part(PropInstances(room, "TechnicianLocker").Single(), "DogPhoto"), "his dog's photo is in the locker");
+            }
+        }
+
+        [Test]
+        public void FireSuppression_HasItsPanelsWithNamedParts_AndTheCylinders()
+        {
+            foreach (var (_, _, path) in Layouts(new[] { RoomType.FireSuppression }))
+            {
+                var room = Instantiate(path);
+                var alarm = PropInstances(room, "FireAlarmPanel").Single();
+                foreach (var part in new[] { "Display", "Zone_1", "Zone_6", "Buttons" }) Assert.IsNotNull(Part(alarm, part), part);
+                var release = PropInstances(room, "GasReleasePanel").Single();
+                foreach (var part in new[] { "StatusDisplay", "HoldButton", "AbortButton", "ManualRelease", "GlassCover" }) Assert.IsNotNull(Part(release, part), part);
+                Assert.IsTrue(alarm.transform.IsChildOf(room.transform.Find("Structure")) && release.transform.IsChildOf(room.transform.Find("Structure")));
+                Assert.AreEqual(1, PropInstances(room, "GasCylinderBank").Count());
+                Assert.AreEqual(1, PropInstances(room, "HallPlanPoster").Count());
+                Assert.IsNotEmpty(PropInstances(room, "SignInertGas"));
+            }
+        }
+
+        [Test]
+        public void UpsRoom_HasCabinetsBatteryRacksAndVentilation()
+        {
+            foreach (var (_, _, path) in Layouts(new[] { RoomType.UpsRoom }))
+            {
+                var room = Instantiate(path);
+                Assert.That(PropInstances(room, "UpsCabinet").Count(), Is.InRange(2, 3));
+                Assert.GreaterOrEqual(PropInstances(room, "BatteryRack").Count(), 2);
+                Assert.AreEqual(1, PropInstances(room, "VentUnit").Count());
+                Assert.IsNotEmpty(PropInstances(room, "SignHighVoltage"));
+                Assert.IsNotEmpty(PropInstances(room, "SignBattery"));
+                Assert.IsNotNull(Part(room, "Tray_W"), "the DC cables run in trays");
+                Assert.IsNotNull(Part(room, "Tray_E"));
+            }
+        }
+
+        [Test]
+        public void TheWorldMap_HasOneBreakRoom_AndTheNewRooms()
+        {
+            var map = AssetDatabase.LoadAssetAtPath<WorldMap>("Assets/_Project/Data/WorldMap.asset");
+            Assert.IsNotNull(map);
+            var parsed = map.Parse();
+            Assert.IsTrue(parsed.IsValid, string.Join("; ", parsed.Errors));
+            var rooms = parsed.Layout.Rooms.ToList();
+            Assert.AreEqual(RoomType.Office, parsed.Layout.GetRoom(1, 4).Type, "the break room");
+            Assert.AreEqual(1, rooms.Count(room => room.Type == RoomType.Office));
+            Assert.AreEqual(1, rooms.Count(room => room.Type == RoomType.StorageRoom));
+            Assert.AreEqual(RoomType.Workshop, parsed.Layout.GetRoom(1, 0).Type);
+            Assert.AreEqual(RoomType.FireSuppression, parsed.Layout.GetRoom(4, 0).Type);
+            Assert.AreEqual(RoomType.UpsRoom, parsed.Layout.GetRoom(6, 1).Type);
+        }
+
         [Test]
         public void StorageRoom_IsFullOfShelvingAndHasAFreightLift()
         {
@@ -720,7 +792,7 @@ namespace ColdShutdown.Tests.EditMode.Rooms
         {
             // A tile is centered on the room center: 600 fittings on tile centers (multiples of 0.6 m), 1200 panels
             // across two tiles along Z (centered on a grid line).
-            foreach (var (type, layout, path) in Layouts(ShellRoomTypes.Where(t => !new[] { RoomType.PowerRoom, RoomType.CoolingPlant, RoomType.StorageRoom, RoomType.MeetMeRoom }.Contains(t))))
+            foreach (var (type, layout, path) in Layouts(ShellRoomTypes.Where(t => !new[] { RoomType.PowerRoom, RoomType.CoolingPlant, RoomType.StorageRoom, RoomType.MeetMeRoom, RoomType.Workshop, RoomType.FireSuppression, RoomType.UpsRoom }.Contains(t))))
             {
                 var room = Instantiate(path);
                 foreach (var name in new[] { "LedPanel", "CeilingDiffuser", "Sprinkler", "SmokeDetector", "CameraDome", "CeilingSpeaker" })
