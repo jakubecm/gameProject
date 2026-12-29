@@ -182,6 +182,35 @@ namespace ColdShutdown.Runtime
             return new Kiosk(root, label);
         }
 
+        /// <summary>
+        /// A plain work bench <paramref name="footprint"/> wide and deep with its top <paramref name="height"/> high and one box collider up
+        /// to there, the pivot on the floor, the front towards +Z. A stand-in until the Workshop's tool cage exists.
+        /// </summary>
+        public static GameObject CreateBench(Transform parent, string name, Vector2 footprint, float height)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            var steel = Mat("Universal Render Pipeline/Lit", new Color(0.33f, 0.35f, 0.37f));
+            var legs = Mat("Universal Render Pipeline/Lit", Body);
+
+            const float top = 0.045f;
+            Primitive("Top", root.transform, PrimitiveType.Cube, new Vector3(footprint.x, top, footprint.y), new Vector3(0f, height - top / 2f, 0f), steel);
+            foreach (int x in new[] { -1, 1 })
+            {
+                foreach (int z in new[] { -1, 1 })
+                {
+                    var at = new Vector3(x * (footprint.x / 2f - 0.04f), (height - top) / 2f, z * (footprint.y / 2f - 0.04f));
+                    Primitive("Leg", root.transform, PrimitiveType.Cube, new Vector3(0.05f, height - top, 0.05f), at, legs);
+                }
+            }
+            Primitive("Shelf", root.transform, PrimitiveType.Cube, new Vector3(footprint.x - 0.08f, 0.025f, footprint.y - 0.08f), new Vector3(0f, 0.22f, 0f), legs);
+
+            var collider = root.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0f, height / 2f, 0f);
+            collider.size = new Vector3(footprint.x, height, footprint.y);
+            return root;
+        }
+
         private static GameObject Primitive(string name, Transform parent, PrimitiveType type, Vector3 size, Vector3 position, Material material)
         {
             var piece = GameObject.CreatePrimitive(type);

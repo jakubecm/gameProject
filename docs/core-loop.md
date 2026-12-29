@@ -108,8 +108,8 @@ one at a time, through the same result contract.
   F1 seed), configures the racks, places the prototype stations, ticks the clock, raises the events.
 - Racks: the case decides which racks are openable: the rogue rack, the decoys, the relay node's hot racks and a few
   random others (so an openable door gives nothing away). Adapt `RackPlacement` for this; keep its other rules.
-- Racks: a rack's **temperature comes only from the IR thermometer** (`IrThermometer`: hold `T` or the right mouse
-  button; the front temperature of the hall rack under the crosshair, a normal rack temperature for the security
+- Racks: a rack's **temperature comes only from the IR thermometer** (`IrThermometer`: with it in the hand, lifted by holding
+  `T` or the right mouse button; the front temperature of the hall rack under the crosshair, a normal rack temperature for the security
   office's racks, the room temperature (`RunTuning.RoomTemperature`) for anything else; a rack held in view is written to
   the tablet's log). `E` on a rack works only with its door open (`F` opens it): the first `E` is Inspect (fans and load,
   also written to the tablet's log, never the temperature), after that `E` Connect to management port -> the tablet's Link app with the placeholder Breach ->
@@ -118,11 +118,11 @@ one at a time, through the same result contract.
 - Network room (MeetMeRoom): a placeholder **Trace station** (placeholder minigame -> `HallRowClue`), an **uplink
   display** showing exfiltration %, and a **throttle** switch (uses `Throttle()`, shows cooldown).
 - Power room (PowerRoom): six **feeder** interactables (one per node, labelled A1...B3): `E` = clamp reading in
-  amperes; a **panel display** showing every feeder as nominal. Reading both high feeders gives `PowerClue`.
+  amperes (with the clamp meter in the hand); a **panel display** showing every feeder as nominal. Reading both high feeders gives `PowerClue`.
 - Cooling plant (CoolingPlant): the **return-line board** (`ReturnLineBoard`, 12 `AnalogGauge` dials, north aisles on the top
   row, one column per node; the needles show the real values, normal band 26-36 °C, hot 46-56 °C on a 20-60 °C scale)
   and the lying panel plate. One `E` reads the whole board: all twelve readings go to the tablet's log and the player gets
-  `AisleClue` (both hot aisles, in random order). The thermometer starts with the player for now (later: storage).
+  `AisleClue` (both hot aisles, in random order).
 - The Tab notes of step 1 were replaced by the service tablet (below, task A1).
 - Placement: prototype stations are spawned at run time in the built rooms of that type (use their `TerminalSlot`
   markers, otherwise along a wall outside the keep-clear cross). Simple primitives with labels are fine. Do not
@@ -244,6 +244,14 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
 **Phase B - Tools, workshop, coffee**
 - B1: item system (pick up, hold, switch: tablet always; IR thermometer and clamp meter must be found) with tool props;
   the thermometer only works while held.
+
+  **Built (B1).** A run starts with empty hands. The IR thermometer and the clamp meter lie on a bench in a storage room
+  (made at run time; if no storage room has floor for it, the player is given both, so a run can always be finished).
+  `E` takes a tool into the hand, where it is carried and walks along; holding the right mouse button or `T` lifts it in
+  front of the eyes (only then does the thermometer read). `1` / `2` take it out or put it away, the mouse wheel goes round; the tablet keeps its
+  own key and hides the tool while it is up. Core: `ToolBelt` (`RunState.Tools`). The thermometer measures only when held;
+  a feeder's prompt says what is missing and `E` does nothing without the clamp meter. Dispatch mentions the bench early.
+  Holding the clamp on a cable until it settles is C1; the Workshop's locked tool cage replaces the bench in B2.
 - B2: Workshop room (one StorageRoom cell becomes a new room type with its template; ROOMS.md / PROPS.md) with the tool
   cage and keypad; the code is new each run and appears in a Knowledge Base article.
 - B3: coffee gives a stamina buff (e.g. +60 % capacity and faster recovery for 3 minutes); a subtle stamina bar shown only

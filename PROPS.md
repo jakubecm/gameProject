@@ -168,6 +168,8 @@ labels, transformer plate, switchgear tag, UPS tag; material `PlantLabels`).
 | Prop | Model | Used |
 |---|---|---|
 | `ServiceTablet` [Tools] | rugged service tablet 28 x 18 cm: graphite body, yellow corner bumpers, three side keys, antenna stub, back strap; screen 24 x 13.5 cm (part `Tablet_Screen`, +Z) with a world-space canvas and Runtime `ServiceTablet` (added by `TabletTool`). Pivot in the middle of the screen's surface (it is held, not put down); no collider | carried by the player (`RunDirector` spawns it under the camera), not in any room |
+| `IrThermometer` [Tools] | pistol-shaped infrared thermometer, about 17 x 15 cm: yellow head, black nose with the lens ring (+Z), dark display on the back, black grip, red trigger. Pivot in the grip; one box collider | lies on the tool bench in a storage room and is shown in the player's hand (`RunDirector`, at run time), not part of any room prefab |
+| `ClampMeter` [Tools] | clamp meter about 24 cm high: graphite body, red rim round the display (-Z), dial, round open jaw on top. Pivot in the middle of the body; one box collider | as `IrThermometer` |
 
 **Rack fillings:** 12 deterministic random 42 U fillings (`ContentVariants`) as shared meshes in `Art/Meshes/Racks/`,
 listed in `Data/RackContents.asset` (`RackContentLibrary`); a rack picks one by its seed. The servers are the six items below (one

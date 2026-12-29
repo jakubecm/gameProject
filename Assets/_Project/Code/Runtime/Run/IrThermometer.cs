@@ -1,15 +1,14 @@
 using System.Globalization;
 using ColdShutdown.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace ColdShutdown.Runtime
 {
     /// <summary>
-    /// The infrared thermometer. While T or the right mouse button is held, a reading shows under the crosshair: the live front temperature of
-    /// the rack the crosshair is on, or the temperature of the room for anything else. The player has it from the start for now (later it is found
-    /// in the storage room). This is the only place a rack's temperature comes from: the rack's readout shows fans and load only.
+    /// The infrared thermometer. With it in the hand (<see cref="ToolBelt"/>: found on the bench in storage) and lifted (T or the right mouse
+    /// button held, <see cref="HeldTools"/>), a reading shows under the crosshair: the live front temperature of the rack the crosshair is on, or the temperature of the room
+    /// for anything else. This is the only place a rack's temperature comes from: the rack's readout shows fans and load only.
     /// A hall rack held in view for a moment is written to the tablet's log. The racks of the security office are not part of the hall: they read as a
     /// normal rack (<see cref="RunCase.GetBackgroundRackTemperature"/>), never as the room.
     /// </summary>
@@ -34,7 +33,7 @@ namespace ColdShutdown.Runtime
         private RackId? aimedRack;
         private float aimedSeconds;
 
-        /// <summary>True while the thermometer is out (the key or the button is held and the player can act).</summary>
+        /// <summary>True while it is measuring (in the hand, lifted, and the player can act).</summary>
         public bool IsReading { get; private set; }
 
         /// <summary>The text shown now (empty when the thermometer is not in use).</summary>
@@ -107,7 +106,8 @@ namespace ColdShutdown.Runtime
         private void Update()
         {
             // Not while the tablet is in the hands: the right button belongs to its screen then.
-            bool wanted = IsHeld() && director != null && director.PlayerCanAct && !(director.Tablet != null && director.Tablet.IsUp);
+            bool wanted = director != null && director.PlayerCanAct && !(director.Tablet != null && director.Tablet.IsUp)
+                && director.Hands != null && director.Hands.IsLifted && director.Hands.Shown == ToolKind.IrThermometer;
             if (!wanted || !Measure(out float target, out string template, out var hallRack))
             {
                 if (wasActive) Hide();
@@ -151,13 +151,6 @@ namespace ColdShutdown.Runtime
                 aimedRack = null;
                 aimedSeconds = 0f;
             }
-        }
-
-        private static bool IsHeld()
-        {
-            var keyboard = Keyboard.current;
-            var mouse = Mouse.current;
-            return (keyboard != null && keyboard.tKey.isPressed) || (mouse != null && mouse.rightButton.isPressed);
         }
 
         private void Hide()

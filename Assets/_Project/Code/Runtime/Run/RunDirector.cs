@@ -26,6 +26,9 @@ namespace ColdShutdown.Runtime
         [SerializeField] private ServiceTablet tabletPrefab;
         [Tooltip("Data/Run/operator_chat.json: what Dispatch says.")]
         [SerializeField] private TextAsset chatFile;
+        [Tooltip("Prefabs/Props/IrThermometer and ClampMeter: the tools on the bench and in the hand.")]
+        [SerializeField] private GameObject thermometerPrefab;
+        [SerializeField] private GameObject clampMeterPrefab;
 
         private GameFlow gameFlow;
         private bool flowHooked;
@@ -33,6 +36,7 @@ namespace ColdShutdown.Runtime
         private RunOverlay overlay;
         private PlaceholderMinigamePanel panel;
         private HeldTablet tablet;
+        private HeldTools hands;
         private ChatScript chatScript;
         private DispatchChat chat;
         private readonly ITopicMemory topicMemory = new FileTopicMemory();
@@ -71,6 +75,29 @@ namespace ColdShutdown.Runtime
 
         /// <summary>The service tablet in the player's hands, or null before there is a player.</summary>
         public HeldTablet Tablet => tablet;
+
+        /// <summary>The tool in the player's hand, or null before there is a player.</summary>
+        public HeldTools Hands => hands;
+
+        public GameObject ToolPrefab(ToolKind tool) => tool == ToolKind.ClampMeter ? clampMeterPrefab : thermometerPrefab;
+
+        /// <summary>The player takes a tool from the world: it is in the hand, and a message says how to use it.</summary>
+        public bool PickUpTool(ToolKind tool)
+        {
+            if (!IsPlaying || !state.Tools.PickUp(tool)) return false;
+
+            overlay.Toast(tool == ToolKind.ClampMeter ? texts.toolClampHint : texts.toolThermometerHint, 7f);
+            return true;
+        }
+
+        /// <summary>Every tool without fetching it: the debug menu, and a level with no place for the bench.</summary>
+        public void GiveAllTools()
+        {
+            if (state == null) return;
+            foreach (ToolKind tool in Enum.GetValues(typeof(ToolKind))) state.Tools.PickUp(tool);
+        }
+
+        public void DebugGiveTools() => GiveAllTools();
 
         /// <summary>The conversation with Dispatch of the current run.</summary>
         public DispatchChat Chat => chat;
@@ -145,7 +172,11 @@ namespace ColdShutdown.Runtime
 
         private void Update()
         {
-            if (state != null) EnsureTablet();
+            if (state != null)
+            {
+                EnsureTablet();
+                EnsureHands();
+            }
             ShowUnread();
             if (state == null || state.Phase != RunPhase.Playing) return;
 
@@ -258,6 +289,20 @@ namespace ColdShutdown.Runtime
                 model.CloseLink();
                 chat?.LinkClosed();
             };
+        }
+
+        // The tool models hang on the player's camera too.
+        private void EnsureHands()
+        {
+            if (hands != null || levelBuilder == null || levelBuilder.Player == null) return;
+
+            var camera = levelBuilder.Player.GetComponentInChildren<Camera>(true);
+            if (camera == null) return;
+
+            var holder = new GameObject("Held Tools");
+            holder.transform.SetParent(camera.transform, false);
+            hands = holder.AddComponent<HeldTools>();
+            hands.Init(this, levelBuilder.Player.gameObject);
         }
 
         private static int NewSeed() => (Environment.TickCount ^ Guid.NewGuid().GetHashCode()) & int.MaxValue;

@@ -59,6 +59,15 @@ namespace ColdShutdown.Runtime
         public string thermometerOtherRack;
         public string thermometerRoom;
 
+        public string toolThermometer;
+        public string toolClampMeter;
+        public string toolPickupPrompt;
+        public string toolThermometerHint;
+        public string toolClampHint;
+        public string toolBenchLabel;
+        public string feederNeedsClamp;
+        public string feederTakeClamp;
+
         public string uplinkLabel;
         public string uplinkLine;
         public string throttleLabel;
@@ -157,6 +166,8 @@ namespace ColdShutdown.Runtime
             }
             return text;
         }
+
+        public string ToolName(ColdShutdown.Core.ToolKind tool) => tool == ColdShutdown.Core.ToolKind.ClampMeter ? toolClampMeter : toolThermometer;
 
         public string FansText(ColdShutdown.Core.RackFans fans) =>
             fans == ColdShutdown.Core.RackFans.Stopped ? fansStopped : fans == ColdShutdown.Core.RackFans.Loud ? fansLoud : fansRunning;

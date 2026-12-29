@@ -126,7 +126,10 @@ namespace ColdShutdown.Runtime
         }
     }
 
-    /// <summary>One feeder in the power room: E clamps it and reads the current. Reading both high feeders gives the power clue.</summary>
+    /// <summary>
+    /// One feeder in the power room: with the clamp meter in the hand, E clamps it and reads the current. Reading both high feeders gives the
+    /// power clue. Without the meter the prompt says what is missing and E does nothing.
+    /// </summary>
     public class FeederStation : RunStation
     {
         private HallNode node;
@@ -142,10 +145,22 @@ namespace ColdShutdown.Runtime
             Redraw(null);
         }
 
-        protected override string ReadyPrompt => RunTexts.Fill(Director.Texts.feederPrompt, "node", node.Code);
+        protected override string ReadyPrompt
+        {
+            get
+            {
+                var tools = Director.State?.Tools;
+                var texts = Director.Texts;
+                string prompt = tools == null || tools.IsHolding(ToolKind.ClampMeter) ? texts.feederPrompt
+                    : tools.Has(ToolKind.ClampMeter) ? texts.feederTakeClamp : texts.feederNeedsClamp;
+                return RunTexts.Fill(prompt, "node", node.Code);
+            }
+        }
 
         protected override void Use()
         {
+            if (!Director.State.Tools.IsHolding(ToolKind.ClampMeter)) return;
+
             float amps = Director.ReadFeeder(node);
             string reading = amps.ToString("0.0", CultureInfo.InvariantCulture);
             Director.Overlay.Toast(RunTexts.Fill(Director.Texts.feederReading, "node", node.Code, "amps", reading), 5f);

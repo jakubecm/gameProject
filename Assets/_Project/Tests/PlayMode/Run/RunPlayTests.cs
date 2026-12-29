@@ -106,6 +106,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
             // Power room: the two feeders that draw far too much give the power clue, a single one does not.
             var feeders = Object.FindObjectsByType<FeederStation>().ToDictionary(feeder => feeder.Node);
             Assert.AreEqual(runCase.Nodes.Count, feeders.Count);
+            director.GiveAllTools(); // fetching them is ToolPlayTests; the last one, the clamp meter, is in the hand
             feeders[runCase.RogueNode].Interact(null);
             Assert.AreEqual(0, director.State.Clues.Count);
             feeders[runCase.RelayNode].Interact(null);
@@ -321,7 +322,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             yield return null;
-            var stations = Object.FindObjectsByType<MonoBehaviour>().Where(b => b is RunStation && !(b is RackStation) || b is UplinkDisplay || b is PowerPanelDisplay).ToArray();
+            var stations = Object.FindObjectsByType<MonoBehaviour>().Where(b => b is RunStation && !(b is RackStation) && !(b is ToolPickup) || b is UplinkDisplay || b is PowerPanelDisplay).ToArray();
             Assert.AreEqual(11, stations.Length, "nine stations (the return-line board among them) and the two displays");
 
             foreach (var behaviour in stations)
@@ -387,7 +388,7 @@ namespace ColdShutdown.Tests.PlayMode.Run
         public IEnumerator Stations_StandOnFreeFloor_InsideTheirRoom()
         {
             yield return StartRun();
-            var stations = Object.FindObjectsByType<RunStation>().Where(station => !(station is RackStation)).ToArray();
+            var stations = Object.FindObjectsByType<RunStation>().Where(station => !(station is RackStation) && !(station is ToolPickup)).ToArray();
             Assert.AreEqual(9, stations.Length, "Trace, throttle, six feeders and the return-line board (the uplink and the panel are displays, not stations)");
             Assert.AreEqual(1, Object.FindObjectsByType<UplinkDisplay>().Length);
             Assert.AreEqual(1, Object.FindObjectsByType<PowerPanelDisplay>().Length);
