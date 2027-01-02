@@ -10,6 +10,7 @@ namespace ColdShutdown.Core
         HallRow = 0,
         Power = 1,
         Aisle = 2,
+        Exclusion = 3,
     }
 
     /// <summary>
@@ -90,6 +91,24 @@ namespace ColdShutdown.Core
         public string Key => "aisle:" + string.Join(",", new[] { First.Code, Second.Code }.OrderBy(code => code, StringComparer.Ordinal));
 
         public bool Allows(RackId rack) => rack.AisleId == First || rack.AisleId == Second;
+    }
+
+    /// <summary>The door log's clue: these aisles were sealed before tonight, so the rogue rack is in none of them.</summary>
+    public sealed class ExclusionClue : IClue
+    {
+        public ExclusionClue(IReadOnlyList<AisleId> aisles)
+        {
+            if (aisles == null || aisles.Count == 0) throw new ArgumentException("An exclusion needs aisles.", nameof(aisles));
+            Aisles = aisles;
+        }
+
+        public IReadOnlyList<AisleId> Aisles { get; }
+
+        public ClueKind Kind => ClueKind.Exclusion;
+
+        public string Key => "exclusion:" + string.Join(",", Aisles.Select(aisle => aisle.Code).OrderBy(code => code, StringComparer.Ordinal));
+
+        public bool Allows(RackId rack) => !Aisles.Contains(rack.AisleId);
     }
 
     /// <summary>

@@ -10,6 +10,7 @@ namespace ColdShutdown.Core
         private readonly List<(int Cable, float Amps)> cables = new List<(int, float)>();
         private readonly List<RackObservation> racks = new List<RackObservation>();
         private readonly List<RackId> pulled = new List<RackId>();
+        private readonly List<SealedAisle> sealedAisles = new List<SealedAisle>();
 
         /// <summary>The hall row the trace in the network room found; null until it was solved.</summary>
         public int? TraceRow { get; private set; }
@@ -24,6 +25,26 @@ namespace ColdShutdown.Core
         public IReadOnlyList<(AisleId Aisle, float Celsius)> ReturnLines => returnLines;
 
         public bool HasReadReturnLines => returnLines.Count > 0;
+
+        /// <summary>The sealed aisles read in the technician's door log; empty until it was opened.</summary>
+        public IReadOnlyList<SealedAisle> SealedAisles => sealedAisles;
+
+        /// <summary>The hall row the technician's messages point to; null until they were read.</summary>
+        public int? MessageRow { get; private set; }
+
+        public void RecordDoorLog(IEnumerable<SealedAisle> aisles)
+        {
+            if (aisles == null) throw new ArgumentNullException(nameof(aisles));
+            sealedAisles.Clear();
+            sealedAisles.AddRange(aisles);
+            Changed?.Invoke();
+        }
+
+        public void RecordMessageRow(int row)
+        {
+            MessageRow = row;
+            Changed?.Invoke();
+        }
 
         /// <summary>The cable currents clamped so far, in the order they were read; reading a cable again replaces its value.</summary>
         public IReadOnlyList<(int Cable, float Amps)> Cables => cables;

@@ -119,14 +119,25 @@ namespace ColdShutdown.Tests.PlayMode.Run
             director.FinishTrace(new MinigameResult("trace", true, 1));
             Assert.IsTrue(director.State.Clues.Any(clue => clue is HallRowClue));
 
-            // Cooling plant: one E on the return-line board reads all twelve lines into the notes and gives the aisle clue.
-            var board = Object.FindAnyObjectByType<ReturnLineBoard>();
-            Assert.IsNotNull(board, "the cooling plant has its return-line board");
-            Assert.AreEqual(runCase.Aisles.Count, board.Gauges.Count);
-            foreach (var aisle in runCase.Aisles)
+            // Cooling plant: one E on the gauge panel reads all twelve lines into the notes and gives the aisle clue.
+            var board = Object.FindAnyObjectByType<ReturnLinePanel>();
+            Assert.IsNotNull(board, "the cooling plant has its gauges");
+            Assert.AreEqual(runCase.Aisles.Count, board.Dials.Count);
+            CollectionAssert.AreEquivalent(runCase.Aisles, board.Dials.Select(dial => dial.Aisle));
+            yield return null;
+            foreach (var (aisle, gauge) in board.Dials)
             {
-                var gauge = board.Gauges.Single(g => g.Label == aisle.Code);
-                Assert.AreEqual(runCase.Tuning.ReturnLineGaugeScale.Normalize(runCase.GetReturnLineTemperature(aisle)), gauge.Value, 1e-4f, $"the needle of {aisle}");
+                Assert.AreEqual(aisle.Code, gauge.Label);
+                Assert.AreEqual(runCase.Tuning.ReturnLineGaugeScale.Normalize(runCase.GetReturnLineTemperature(aisle, director.State.Exfiltration)), gauge.Value, 1e-4f, $"the needle of {aisle}");
+            }
+            // The hot needles creep up with the copy, the others stand still.
+            var readings = board.Dials.ToDictionary(dial => dial.Aisle, dial => dial.Gauge.Value);
+            director.State.AddExfiltration(0.4f);
+            yield return null;
+            foreach (var (aisle, gauge) in board.Dials)
+            {
+                if (runCase.IsHotAisle(aisle)) Assert.GreaterOrEqual(gauge.Value, readings[aisle], $"{aisle} creeps up");
+                else Assert.AreEqual(readings[aisle], gauge.Value, 1e-4f, $"{aisle} stands");
             }
             Assert.IsFalse(director.State.Log.HasReadReturnLines);
             board.Interact(null);
@@ -209,9 +220,10 @@ namespace ColdShutdown.Tests.PlayMode.Run
                 if (eyes != null) Object.Destroy(eyes.gameObject);
                 eyes = LookFrom(eye, target);
                 yield return null;
-                if (eyes.Focused is RackDoor) break;
+                // This rack's own door: from some sides a neighbour's is in the way.
+                if ((Object)eyes.Focused == rack.Door) break;
             }
-            Assert.IsInstanceOf<RackDoor>(eyes.Focused, "looking at the door of a rack");
+            Assert.AreSame(rack.Door, eyes.Focused, "looking at the door of the rack");
             Assert.AreEqual(InteractKey.Secondary, eyes.Focused.Key);
             Assert.IsNull(eyes.Companion, "a closed rack cannot be inspected");
 
@@ -381,13 +393,13 @@ namespace ColdShutdown.Tests.PlayMode.Run
         {
             yield return StartRun();
             var stations = Object.FindObjectsByType<RunStation>().Where(station => !(station is RackStation) && !(station is ToolPickup)).ToArray();
-            Assert.AreEqual(1, stations.Length, "the return-line board; the network room uses its own console and cabinet");
+            Assert.AreEqual(1, stations.Length, "the gauge panel; the network room uses its own console and cabinet");
             foreach (var station in stations)
             {
-                var local = station.transform.localPosition;
-                StringAssert.StartsWith("Room_", station.transform.parent.name);
+                var room = station.GetComponentsInParent<Transform>().First(part => part.name.StartsWith("Room_"));
+                var local = room.InverseTransformPoint(station.transform.position);
                 Assert.That(Mathf.Abs(local.x), Is.LessThan(RoomContract.SmallRoomHalfWidth), station.name);
-                Assert.That(local.z, Is.LessThan(0f).And.GreaterThan(-RoomContract.SmallRoomDepth), station.name);
+                Assert.That(local.z, Is.LessThan(0.01f).And.GreaterThan(-RoomContract.SmallRoomDepth), station.name);
             }
         }
     }

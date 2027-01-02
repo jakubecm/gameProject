@@ -137,8 +137,8 @@ painted floor lines and hatching; conduits (painted tube, chrome rosette).
 | `ImplantCharger` [Workshop] | round inductive charging pad with a cable and a blue light (lore) | on the bench |
 | `SpareParts` [Workshop] | drives, fan modules and boxed parts for one shelf board; no collider | workshop shelves |
 | `ToolCage` [Workshop] | mesh cage 1.1 x 1.9 x 0.6 with a barred door (`CageDoor`), a keypad (`Keypad`, `KeypadDisplay`) and empty `ToolSlot_IrThermometer` / `ToolSlot_ClampMeter` | workshop corner |
-| `TechnicianLocker` [Workshop] | open one-door locker 0.5 x 1.85 x 0.5: shelf with the dog photo (`DogPhoto`, `T_DogPhoto`), work jacket, boots | workshop |
-| `WallCalendar` [Workshop] | December page with one day ringed (`T_Calendar`) | workshop |
+| `TechnicianLocker` [Workshop] | open one-door locker 0.5 x 1.85 x 0.5: shelf with the dog photo (`DogPhoto`, `T_DogPhoto`; the run writes the caption on its mount), work jacket, boots | workshop |
+| `WallCalendar` [Workshop] | December page (`T_Calendar`, starts on a Tuesday); the run rings one day and writes a note on it (cell positions in `TechnicianSetup`) | workshop |
 
 ## Fire suppression
 
@@ -186,7 +186,7 @@ Not props: the cable trays (`InfrastructureModels.CableTray`, `CableTrayBend`, `
 | `BufferTank` [Cooling] | Ø0.7 x 2.2 on three legs, aluminium clad, green bands, two top nozzles | cooling plant |
 | `AirHandler` [Cooling] | CRAH unit with duct to the ceiling and a damper, controller with LCD (set and return temperature) on the service hatch | cooling plant |
 | `ExpansionVessel` [Cooling] | Ø0.44 x 1.1 white vessel on three legs, blue cap, yellow sticker, side nozzle | cooling plant |
-| `CoolingMeterPanel` [Cooling] | 6 narrow pipes from the floor with 3x life-size dial thermometers (`T_ThermometerDial`), into the exchangers' end faces; the lying display of the plant: needles in the normal return-line range (`RunTuning`), the run adds an "all readings nominal" plate | cooling plant back wall |
+| `CoolingMeterPanel` [Cooling] | 6 narrow pipes from the floor, into the exchangers' end faces, each with two 3x life-size dial thermometers (`T_ThermometerDial`, 0-120 °C): 12 needles, each an `AnalogGauge` on its own pivot (`Dial_N_<column>` over `Dial_S_<column>`), one box collider over the dials; root component `CoolingPanel`. The run sets the needles and writes the aisle under each dial | cooling plant back wall |
 
 LCD pictures are quads showing cells of `T_DeviceDisplays.png` (generated, 2 x 4 cells, `DeviceDisplay`), one per machine, set by `ControlPanelMeshes.Add` and sunk into the control plate. Stickers and plates are quads 3 mm off the surface showing cells of `T_PlantLabels.png` (4 x 4 English atlas: plant
 labels, transformer plate, switchgear tag, UPS tag; material `PlantLabels`).

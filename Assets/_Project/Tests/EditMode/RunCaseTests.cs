@@ -22,6 +22,35 @@ namespace ColdShutdown.Tests.EditMode
     public class RunCaseTests
     {
         [Test]
+        public void HotReturnLines_CreepUpWithTheCopy_InsideTheirBand_NormalOnesStand()
+        {
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var runCase = RunCase.Create(RunTestHalls.MapHall, seed);
+                foreach (var aisle in runCase.Aisles)
+                {
+                    float first = runCase.GetReturnLineTemperature(aisle);
+                    float last = first;
+                    for (float progress = 0f; progress <= 1f; progress += 0.1f)
+                    {
+                        float now = runCase.GetReturnLineTemperature(aisle, progress);
+                        if (runCase.IsHotAisle(aisle))
+                        {
+                            Assert.GreaterOrEqual(now, last - 1e-4f, $"seed {seed}, {aisle}");
+                            Assert.IsTrue(runCase.Tuning.HotReturnLineTemperature.Contains(now), $"seed {seed}, {aisle} at {progress}: {now}");
+                        }
+                        else Assert.AreEqual(first, now, $"seed {seed}, {aisle}");
+                        last = now;
+                    }
+                    if (runCase.IsHotAisle(aisle) && first < runCase.Tuning.HotReturnLineTemperature.Max - 1f)
+                    {
+                        Assert.Greater(runCase.GetReturnLineTemperature(aisle, 1f), first, $"seed {seed}, {aisle} climbs");
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void Nodes_ComeFromTheHallPlan()
         {
             var plan = HallPlan.Create(new MapData(2, 3), (c, r) => true);

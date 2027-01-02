@@ -60,7 +60,6 @@ namespace ColdShutdown.Runtime
         public string hallRowClue;
         public string powerClue;
         public string aisleClue;
-        public string returnBoardLabel;
         public string returnBoardPrompt;
         public string returnBoardReadPrompt;
         public string coolingPanelTitle;
@@ -113,6 +112,35 @@ namespace ColdShutdown.Runtime
         public string jumperThrottled;
         public string jumperDropped;
         public string uploadThrottleBusy;
+
+        public string dogCaption;
+        public string calendarNote;
+        public string securityTitle;
+        public string securityUser;
+        public string securityPassword;
+        public string securityHint;
+        public string securityLogIn;
+        public string securityCrack;
+        public string securityWrong;
+        public string accountTitle;
+        public string accountDoorLog;
+        public string accountMessages;
+        public string accountAccess;
+        public string accountPick;
+        public string doorLogHeader;
+        public string doorLogLine;
+        public string messagesHeader;
+        public string accessNone;
+        public string accessGrant;
+        public string accessDone;
+        public string aisleLockedPrompt;
+        public string aisleSealedPrompt;
+        public string logSealed;
+        public string logMessage;
+        public string messageRowClue;
+        public string exclusionClue;
+        public string[] dogNames;
+        public string[] technicianMessages;
 
         public string tabletCaseTitle;
         public string tabletStatusTitle;

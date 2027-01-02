@@ -118,6 +118,12 @@ namespace ColdShutdown.Runtime
         /// <summary>Remaining sprint stamina, 0 (empty) to 1 (full); for a stamina bar or breathing sounds.</summary>
         public float Stamina => stamina;
 
+        /// <summary>How many times longer a full stamina bar lasts (a coffee raises it); 1 normally. <see cref="Stamina"/> stays the share of the bar.</summary>
+        public float SprintCapacity { get; set; } = 1f;
+
+        /// <summary>How many times faster stamina refills (a coffee raises it); 1 normally.</summary>
+        public float StaminaRecovery { get; set; } = 1f;
+
         /// <summary>True after stamina ran out, until it has refilled enough to sprint again.</summary>
         public bool IsExhausted => exhausted;
 
@@ -272,7 +278,7 @@ namespace ColdShutdown.Runtime
 
             if (sprinting && HorizontalSpeed > walkSpeed * 0.5f)
             {
-                stamina = Mathf.Max(0f, stamina - deltaTime / sprintDuration);
+                stamina = Mathf.Max(0f, stamina - deltaTime / (sprintDuration * Mathf.Max(0.1f, SprintCapacity)));
                 staminaRecoveryTimer = staminaRecoveryDelay;
                 if (stamina <= 0f)
                 {
@@ -288,7 +294,7 @@ namespace ColdShutdown.Runtime
                 return;
             }
 
-            stamina = Mathf.Min(1f, stamina + deltaTime / Mathf.Max(staminaRecoveryTime, 0.01f));
+            stamina = Mathf.Min(1f, stamina + deltaTime * Mathf.Max(0f, StaminaRecovery) / Mathf.Max(staminaRecoveryTime, 0.01f));
             if (exhausted && stamina >= staminaToSprintAgain)
             {
                 exhausted = false;

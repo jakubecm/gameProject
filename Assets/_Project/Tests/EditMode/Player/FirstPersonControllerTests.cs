@@ -110,6 +110,21 @@ namespace ColdShutdown.Tests.EditMode.Player
         }
 
         [Test]
+        public void ABiggerSprintCapacity_LastsLonger_AndFasterRecoveryRefillsSooner()
+        {
+            controller.SprintCapacity = 1.6f;
+            Run(new PlayerCommand { Move = Vector2.up, Sprint = true }, 7f);
+            Assert.IsFalse(controller.IsExhausted, "a plain bar is empty after six seconds, a 1.6 times longer one is not");
+            Assert.IsTrue(controller.IsSprinting);
+            Run(new PlayerCommand { Move = Vector2.up, Sprint = true }, 3f);
+            Assert.IsTrue(controller.IsExhausted);
+
+            controller.StaminaRecovery = 2f;
+            Run(default, 4f); // 1 s pause, then half the usual 5 s
+            Assert.That(controller.Stamina, Is.EqualTo(1f).Within(0.02f));
+        }
+
+        [Test]
         public void Stamina_RunsOutAndRecovers()
         {
             Run(new PlayerCommand { Move = Vector2.up, Sprint = true }, 7f);

@@ -74,6 +74,7 @@ namespace ColdShutdown.Core
             Case = runCase ?? throw new ArgumentNullException(nameof(runCase));
             Clock = new ExfiltrationClock(tuning ?? runCase.Tuning);
             Candidates = CandidateSet.All(runCase.Nodes);
+            Coffee = new CaffeineBuff(tuning ?? runCase.Tuning);
             Patch = new ThrottlePanel((tuning ?? runCase.Tuning).PatchJumpers, unchecked(runCase.Seed * 911 + 17), runCase.StreamRhythm);
         }
 
@@ -84,6 +85,9 @@ namespace ColdShutdown.Core
         public ExfiltrationClock Clock { get; }
 
         public CandidateSet Candidates { get; }
+
+        /// <summary>The coffee in the player.</summary>
+        public CaffeineBuff Coffee { get; }
 
         /// <summary>The jumpers of the cross-connect cabinet.</summary>
         public ThrottlePanel Patch { get; }
@@ -154,6 +158,7 @@ namespace ColdShutdown.Core
             ElapsedSeconds += deltaSeconds;
             Clock.Tick(deltaSeconds);
             Patch.Update(Clock);
+            Coffee.Tick(deltaSeconds);
             RaiseExfiltrationChanged();
             if (Clock.IsComplete) End(RunPhase.Lost, RunEndReason.ExfiltrationComplete);
         }

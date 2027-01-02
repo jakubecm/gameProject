@@ -20,6 +20,9 @@ namespace ColdShutdown.Core
 
         /// <summary>A rack that was disconnected and was not the one.</summary>
         Pulled,
+
+        /// <summary>Something read that stays in the log (the door log, the technician's messages): not sent to Dispatch.</summary>
+        Note,
     }
 
     /// <summary>
@@ -63,6 +66,7 @@ namespace ColdShutdown.Core
             if (tuning == null) throw new ArgumentNullException(nameof(tuning));
             switch (Kind)
             {
+                case FactKind.Note: return false;
                 case FactKind.Feeder: return Value > tuning.NormalFeederAmps.Max;
                 case FactKind.ReturnLine: return Value > tuning.NormalReturnLineTemperature.Max;
                 case FactKind.Rack:
@@ -94,6 +98,8 @@ namespace ColdShutdown.Core
         }
 
         public static ChatFact Pulled(RackId rack) => new ChatFact(FactKind.Pulled, "pulled:" + rack, float.NaN, null, null, ("rack", rack.ToString()));
+
+        public static ChatFact Note(string key) => new ChatFact(FactKind.Note, "note:" + key, float.NaN, null, null);
 
         private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 

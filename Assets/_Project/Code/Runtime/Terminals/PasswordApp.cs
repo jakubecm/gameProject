@@ -42,6 +42,7 @@ namespace ColdShutdown.Runtime
         private Text logText;
         private Text statusText;
         private Button retryButton;
+        private bool cracking;
 
         public PasswordApp(IReadOnlyList<string> words, Func<int> seedSource = null)
         {
@@ -57,7 +58,10 @@ namespace ColdShutdown.Runtime
 
         public Color IconColor => new Color(0.76f, 0.22f, 0.22f);
 
-        public Vector2 WindowSize => new Vector2(780f, 470f);
+        public Vector2 WindowSize => Gate != null ? Gate.WindowSize : new Vector2(780f, 470f);
+
+        /// <summary>The account this program guards, if any: then it opens on the login and the minigame is the way to crack it.</summary>
+        public ISecurityGate Gate { get; set; }
 
         public PasswordPuzzle Puzzle { get; private set; }
 
@@ -68,7 +72,18 @@ namespace ColdShutdown.Runtime
         {
             this.theme = theme;
             this.content = content;
+            Draw();
+        }
+
+        private void Draw()
+        {
             wordButtons.Clear();
+            // Signed in, here or on the other computer: the account, whatever was open before.
+            if (Gate != null && (!cracking || Gate.LoggedIn))
+            {
+                Gate.Show(content, theme, this);
+                return;
+            }
 
             if (Puzzle == null && !StartNewPuzzle())
             {
@@ -78,19 +93,46 @@ namespace ColdShutdown.Runtime
             }
 
             BuildInterface();
+            if (Gate != null)
+            {
+                var back = UiFactory.Button("Back", content, DesktopTexts.PasswordBack, theme, theme.smallSize + 1);
+                UiFactory.Place((RectTransform)back.transform, UiFactory.TopRight, new Vector2(-24f, -54f), new Vector2(120f, 32f));
+                back.onClick.AddListener(() =>
+                {
+                    cracking = false;
+                    Redraw();
+                });
+            }
             Refresh();
+        }
+
+        /// <summary>From the login to the minigame.</summary>
+        public void Crack()
+        {
+            cracking = true;
+            Redraw();
+        }
+
+        // Empties the window and draws what belongs in it now.
+        private void Redraw()
+        {
+            if (content == null) return;
+            Gate?.Hidden();
+            for (int i = content.childCount - 1; i >= 0; i--) UiFactory.Dispose(content.GetChild(i).gameObject);
+            Draw();
         }
 
         public void Closed()
         {
+            Gate?.Hidden();
+            content = null;
         }
 
-        public void Suspended()
-        {
-        }
+        public void Suspended() => Gate?.Hidden();
 
         public void Resumed()
         {
+            if (Gate != null && (!cracking || Gate.LoggedIn)) Redraw();
         }
 
         /// <summary>Picks a word, as a click on it does.</summary>
@@ -103,7 +145,14 @@ namespace ColdShutdown.Runtime
 
             if (Puzzle.State != PasswordState.Playing)
             {
-                Completed?.Invoke(new MinigameResult(Id, Puzzle.State == PasswordState.Won, Puzzle.Guesses.Count));
+                bool won = Puzzle.State == PasswordState.Won;
+                Completed?.Invoke(new MinigameResult(Id, won, Puzzle.Guesses.Count));
+                if (won && Gate != null)
+                {
+                    Gate.Cracked();
+                    cracking = false;
+                    Redraw();
+                }
             }
         }
 

@@ -135,11 +135,18 @@ namespace ColdShutdown.Core
         /// <summary>True when the aisle's return line reads in the hot band: the rogue aisle and the relay node's hot aisle.</summary>
         public bool IsHotAisle(AisleId aisle) => aisle == HotAisleFirst || aisle == HotAisleSecond;
 
-        /// <summary>The temperature of an aisle's return line in degrees Celsius (what the cooling plant's gauges show).</summary>
-        public float GetReturnLineTemperature(AisleId aisle)
+        /// <summary>
+        /// The temperature of an aisle's return line in degrees Celsius (what the cooling plant's gauges show) when the copy is
+        /// <paramref name="progress"/> done. A hot line climbs with it (<see cref="RunTuning.ReturnLineCreep"/>), never out of the hot band;
+        /// a normal one stays as it is.
+        /// </summary>
+        public float GetReturnLineTemperature(AisleId aisle, float progress = 0f)
         {
             if (!returnLine.TryGetValue(aisle, out float temperature)) throw new ArgumentException($"{aisle} is not an aisle of this hall.", nameof(aisle));
-            return temperature;
+            if (!IsHotAisle(aisle) || progress <= 0f) return temperature;
+
+            var band = Tuning.HotReturnLineTemperature;
+            return Round(temperature + (band.Max - temperature) * Tuning.ReturnLineCreep * Math.Min(1f, progress), band);
         }
 
         /// <summary>

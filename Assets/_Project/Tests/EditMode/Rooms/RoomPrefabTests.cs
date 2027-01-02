@@ -359,8 +359,19 @@ namespace ColdShutdown.Tests.EditMode.Rooms
                 string what = $"{type} layout {layout + 1}";
                 var panels = PropInstances(room, type == RoomType.CoolingPlant ? "CoolingMeterPanel" : "PowerMeterPanel").ToList();
                 Assert.IsNotEmpty(panels, $"{what} has no meter panel");
-                Assert.GreaterOrEqual(panels[0].GetComponentsInChildren<Transform>().Count(t => t.name.StartsWith("Thermometer_")), 6, $"{what} has too few thermometers");
-                Assert.IsEmpty(panels[0].GetComponentsInChildren<AnalogGauge>(), $"{what}: the thermometer panel is only a look, it has no logic");
+                if (type == RoomType.PowerRoom)
+                {
+                    Assert.GreaterOrEqual(panels[0].GetComponentsInChildren<Transform>().Count(t => t.name.StartsWith("Thermometer_")), 6, $"{what} has too few dials");
+                    Assert.IsEmpty(panels[0].GetComponentsInChildren<AnalogGauge>(), $"{what}: the kW panel is only a look, it has no logic");
+                }
+                else
+                {
+                    var gauges = panels[0].GetComponent<CoolingPanel>();
+                    Assert.AreEqual(6, gauges.North.Count, $"{what}: a north dial per node");
+                    Assert.AreEqual(6, gauges.South.Count, $"{what}: a south dial per node");
+                    Assert.AreEqual(12, panels[0].GetComponentsInChildren<AnalogGauge>().Length);
+                    for (int i = 0; i < 6; i++) Assert.Greater(gauges.North[i].transform.position.y, gauges.South[i].transform.position.y, "north above south");
+                }
                 if (type == RoomType.PowerRoom)
                 {
                     Assert.AreEqual(2, PropInstances(room, "Transformer").Count(), $"{what} needs two transformers");

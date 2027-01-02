@@ -79,6 +79,14 @@ namespace ColdShutdown.Tests.EditMode.Run
             StringAssert.Contains("{number}", texts.jumperOutPrompt);
             StringAssert.Contains("{seconds}", texts.traceLockedMessage);
             StringAssert.Contains("{row}", texts.traceDoneLabel);
+            StringAssert.Contains("{dog}", texts.dogCaption);
+            StringAssert.Contains("{dog}", texts.calendarNote);
+            StringAssert.Contains("{technician}", texts.securityUser);
+            StringAssert.Contains("{aisle}", texts.doorLogLine);
+            StringAssert.Contains("{aisles}", texts.exclusionClue);
+            StringAssert.Contains("{row}", texts.logMessage);
+            Assert.IsTrue(System.Array.Exists(texts.technicianMessages, message => message.Contains("row {row}")), "one message points to the row");
+            StringAssert.Contains("?{row}-?", string.Join("\n", texts.technicianMessages), "the corrupted line names the row only");
             StringAssert.Contains("{used}", texts.traceStrikes);
             StringAssert.Contains("{max}", texts.traceStrikes);
             StringAssert.Contains("{number}", texts.traceRowName);

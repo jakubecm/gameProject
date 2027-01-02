@@ -158,6 +158,18 @@
       {"id": "p", "say": ["No. But it's the last thing I've got. Not the screens. Keep that in mind.", "No time to look for him though."]},
       {"id": "w", "say": ["It isn't. The badge log says nothing, but that's one of the screens too.", "I wish I knew. If you find them, tell them I'm only a bit angry."]}
     ]},
+    {"id": "old_hand_a", "kind": "rapport", "topic": "old_hand", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["{technician} used to narrate the whole round to me over the radio. Every rack, every fan. I miss it and I never thought I would.", "You know what's strange? {technician} never stopped talking on a shift. Not once, until tonight."], "replies": [{"tone": "light", "say": ["I can hum if it helps.", "You want me to narrate? I do voices."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["When did you last hear from them?", "What were they doing when it stopped?"], "next": ["p"]}, {"tone": "worried", "say": ["That's not like someone just leaving.", "People like that don't just go quiet."], "next": ["w"], "rapport": 1}]},
+      {"id": "l", "say": ["Please don't. One of you was plenty.", "Absolutely not. Well. Maybe quietly."]},
+      {"id": "p", "say": ["Just before midnight. Said they were going to look at something, and that was the last of it.", "Heading out to check a warm aisle, they said. Then static."]},
+      {"id": "w", "say": ["No. They don't. Find the rack first, then we find them.", "I know. I've got security on the other line about it. They're 'aware'."]}
+    ]},
+    {"id": "old_hand_b", "kind": "rapport", "topic": "old_hand", "start": ["open"], "nodes": [
+      {"id": "open", "say": ["If {technician}'s account is still signed in anywhere, don't log them out. I want to read what they wrote.", "Somewhere down there is {technician}'s whole evening, typed up. They logged everything."], "replies": [{"tone": "light", "say": ["Even the snacks?", "Hope there's a section on you."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["I'll look for it on the office machines.", "If I get in, I'll tell you what's there."], "next": ["p"], "rapport": 1}, {"tone": "worried", "say": ["Feels wrong, reading their stuff.", "What if the last entry is bad?"], "next": ["w"]}]},
+      {"id": "l", "say": ["Especially the snacks.", "There had better not be."]},
+      {"id": "p", "say": ["Good. I don't have the password, before you ask. Security never gave me one and they never told.", "Do. And no, I don't know the password. Nobody does but them."]},
+      {"id": "w", "say": ["Then we apologise to them in person.", "Then at least we know where to look."]}
+    ]},
     {"id": "breakfast_a", "kind": "rapport", "topic": "breakfast", "start": ["open"], "nodes": [
       {"id": "open", "say": ["When this is over there's a place that does eggs at six. You in?", "I'm thinking about breakfast. It's too early and I don't care. Eggs or pancakes?"], "replies": [{"tone": "light", "say": ["Only if the company's paying.", "Pancakes. Stacked dangerously high."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["Sure. After the job.", "Ask me when the rack's dead."], "next": ["p"]}, {"tone": "worried", "say": ["I can't think past the next ten minutes.", "Do you actually think we'll get there?"], "next": ["w"], "rapport": 1}]},
       {"id": "l", "say": ["A person of vision. Expense it.", "Good. Something tonight should be excessive."]},
