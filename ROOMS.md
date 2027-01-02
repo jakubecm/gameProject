@@ -192,6 +192,7 @@ switch sit in the middle of the west wall of the crossing.
   `PowerSocket` + `DataSocket` for the racks; terminal slot (-2.5, -5.4) facing east with its outlets.
 - East wall: 2 `Locker` (z -3.95 / -4.55, centred on the racks) and `LockerBench` (z -4.25, x so that it stands 0.45 m from the locker fronts).
 - Only these things: no coffee corner, no other furniture.
+- The workstations here and in the break room are where the technician's account is (Security app).
 
 ### Power room (`PowerRoom`)
 
@@ -249,7 +250,8 @@ switch sit in the middle of the west wall of the crossing.
   lie on the bench in the storage room.
 - West wall: 3 `Shelf` (z -1.4 / -2.45 / -3.5) with `SpareParts` and cardboard boxes.
 - East wall: `TechnicianLocker` (z -3.0), its door open, his dog's photo on the shelf inside; `WallCalendar` (z -2.0).
-  These are lore for later, as is the implant charger.
+  The run writes the dog's name under the photo and rings a day in the calendar: together they are the password of his
+  account (`TechnicianSetup` finds them by the names `DogPhoto` and `Calendar`). The implant charger is lore for later.
 
 ### Fire suppression control (`FireSuppression`)
 
@@ -283,7 +285,8 @@ south-west cell. The level builder places it once; it never turns and gets no wa
   facing across a 1.2 m aisle; every slot holds a rack, so an aisle is entered only by its doors. Hot aisle 1.4 m
   between the pods' backs. Aisle floor: `PerforatedFloorTile`s only. Containment roof: solid 4 cm panels (`AisleFrame` colour) lying on the
   rack tops (white labels on two). `AisleDoor` at both ends (single stainless steel leaf like the lift, slides left seen from outside, reader on
-  the right rack end). 2 low-profile `AisleLight` luminaires under the roof (at a quarter and three quarters of the aisle, intensity 4 each, two spots along its length); the roof panels, their frame and the luminaire trays are in `AisleFrame`, between the colour of the hall columns and the floor (racks keep their own black). Yellow outline 0.3 m round each pod. 56 rack slots/tile.
+  the right rack end). The run locks these doors until the player has the technician's access; aisles sealed for
+  maintenance stay locked (the locker and calendar in the workshop, the login on the office computers: docs/core-loop.md, C4). 2 low-profile `AisleLight` luminaires under the roof (at a quarter and three quarters of the aisle, intensity 4 each, two spots along its length); the roof panels, their frame and the luminaire trays are in `AisleFrame`, between the colour of the hall columns and the floor (racks keep their own black). Yellow outline 0.3 m round each pod. 56 rack slots/tile.
 - **Walkways:** 1.6 m pod end → east/west wall (3.6 m between tiles), 1.5 m pod side → north/south wall (3.4 m between
   tiles). Nothing below 2.6 m in them.
 - **Overhead (all above the signs, which reach down to 4.2 m):** return duct over the hot aisle (4.4-4.9 m, 4 grilles in

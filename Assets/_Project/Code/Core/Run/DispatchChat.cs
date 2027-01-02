@@ -467,7 +467,7 @@ namespace ColdShutdown.Core
             return met != condition.Negated;
         }
 
-        private static string ClueName(IClue clue) => clue is HallRowClue ? "row" : clue is PowerClue ? "power" : clue is AisleClue ? "aisle" : string.Empty;
+        private static string ClueName(IClue clue) => clue is HallRowClue ? "row" : clue is PowerClue ? "power" : clue is AisleClue ? "aisle" : clue is ExclusionClue ? "door" : string.Empty;
 
         private static string LoadName(RackLoad load) =>
             load == RackLoad.NetworkOnly ? "network" : load == RackLoad.FullAccelerators ? "full" : load.ToString().ToLowerInvariant();

@@ -220,9 +220,10 @@ namespace ColdShutdown.Tests.PlayMode.Run
                 if (eyes != null) Object.Destroy(eyes.gameObject);
                 eyes = LookFrom(eye, target);
                 yield return null;
-                if (eyes.Focused is RackDoor) break;
+                // This rack's own door: from some sides a neighbour's is in the way.
+                if ((Object)eyes.Focused == rack.Door) break;
             }
-            Assert.IsInstanceOf<RackDoor>(eyes.Focused, "looking at the door of a rack");
+            Assert.AreSame(rack.Door, eyes.Focused, "looking at the door of the rack");
             Assert.AreEqual(InteractKey.Secondary, eyes.Focused.Key);
             Assert.IsNull(eyes.Companion, "a closed rack cannot be inspected");
 

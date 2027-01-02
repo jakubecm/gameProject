@@ -137,8 +137,8 @@ painted floor lines and hatching; conduits (painted tube, chrome rosette).
 | `ImplantCharger` [Workshop] | round inductive charging pad with a cable and a blue light (lore) | on the bench |
 | `SpareParts` [Workshop] | drives, fan modules and boxed parts for one shelf board; no collider | workshop shelves |
 | `ToolCage` [Workshop] | mesh cage 1.1 x 1.9 x 0.6 with a barred door (`CageDoor`), a keypad (`Keypad`, `KeypadDisplay`) and empty `ToolSlot_IrThermometer` / `ToolSlot_ClampMeter` | workshop corner |
-| `TechnicianLocker` [Workshop] | open one-door locker 0.5 x 1.85 x 0.5: shelf with the dog photo (`DogPhoto`, `T_DogPhoto`), work jacket, boots | workshop |
-| `WallCalendar` [Workshop] | December page with one day ringed (`T_Calendar`) | workshop |
+| `TechnicianLocker` [Workshop] | open one-door locker 0.5 x 1.85 x 0.5: shelf with the dog photo (`DogPhoto`, `T_DogPhoto`; the run writes the caption on its mount), work jacket, boots | workshop |
+| `WallCalendar` [Workshop] | December page (`T_Calendar`, starts on a Tuesday); the run rings one day and writes a note on it (cell positions in `TechnicianSetup`) | workshop |
 
 ## Fire suppression
 

@@ -54,6 +54,7 @@ namespace ColdShutdown.Runtime
         public const string PasswordLost = "LOCKED OUT";
         public const string PasswordWasLabel = "The password was";
         public const string PasswordRetry = "Try again";
+        public const string PasswordBack = "BACK";
         public const string PasswordNoWords = "The word list is missing.";
     }
 }

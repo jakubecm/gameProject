@@ -46,6 +46,8 @@ namespace ColdShutdown.Runtime
         private FirstPersonController body;
         private RenderTexture diagramPhoto;
         private float traceLockedUntil;
+        private TechnicianAccount account;
+        private bool quietClue;
         private RunCase runCase;
         private RunState state;
         private int? pendingSeed;
@@ -75,6 +77,9 @@ namespace ColdShutdown.Runtime
         public RunOverlay Overlay => overlay;
 
         public IrThermometer Thermometer => thermometer;
+
+        /// <summary>The missing technician's account of this run.</summary>
+        public TechnicianAccount Account => account;
 
         /// <summary>The stamina bar, once there is a player.</summary>
         public StaminaBar StaminaBar => staminaBar;
@@ -250,6 +255,7 @@ namespace ColdShutdown.Runtime
             hallRacks.Clear();
             rackIds.Clear();
             cablesRead.Clear();
+            account = null;
             traceLockedUntil = 0f;
             Console = null;
             clamp.Release();
@@ -274,6 +280,8 @@ namespace ColdShutdown.Runtime
             state.ClueFound += OnClueFound;
             state.WrongDisconnect += OnWrongDisconnect;
             state.RunEnded += OnStateEnded;
+            account = TechnicianAccount.Create(runCase, texts.dogNames);
+            account.AccessGranted += UnlockAisles;
             // After the director's own listeners, so a clue is logged before the operator answers it.
             chat = new DispatchChat(state, chatScript.Graph, topicMemory);
             NightClock.Source = () => state != null ? state.ElapsedSeconds : 0f;
@@ -287,6 +295,7 @@ namespace ColdShutdown.Runtime
             }
             StationSpawner.Spawn(this, builder);
             foreach (var machine in builder.GetComponentsInChildren<CoffeeMachine>()) WatchCoffee(machine);
+            TechnicianSetup.Build(this, builder);
             EnsureTablet();
 
             RunPrepared?.Invoke(state);
@@ -392,6 +401,7 @@ namespace ColdShutdown.Runtime
             if (state == null || state.Phase != RunPhase.Briefing) return;
 
             state.Begin();
+            LockAisles();
             overlay.Toast(texts.runStartedHint, 6f);
         }
 
@@ -420,8 +430,74 @@ namespace ColdShutdown.Runtime
         {
             if (!IsPlaying || TraceSolved || TraceLockSecondsLeft > 0f) return;
 
-            if (result.Success) ReportClue(runCase.CreateHallRowClue());
+            if (result.Success)
+            {
+                // Noted as the trace's own find, also when the technician's messages had named the row already.
+                state.Log.RecordRow(runCase.RogueNode.Row);
+                ReportClue(runCase.CreateHallRowClue());
+            }
             else traceLockedUntil = Now + runCase.Tuning.StationLockSeconds;
+        }
+
+        // ---------------------------------------------------------------- the technician's account
+
+        // The cold aisles are shut to the player's badge when the run begins (not before: the menu's camera flies through them).
+        private void LockAisles()
+        {
+            foreach (var door in levelBuilder.GetComponentsInChildren<AisleDoor>())
+            {
+                var at = door.transform.position;
+                var nearest = hallRacks.OrderBy(pair => (pair.Value.transform.position - at).sqrMagnitude).First().Key;
+                door.IsLocked = true;
+                var notice = door.GetComponent<AisleDoorNotice>() ?? door.gameObject.AddComponent<AisleDoorNotice>();
+                notice.enabled = true;
+                notice.Init(this, door, nearest.AisleId);
+            }
+        }
+
+        // With his access on the badge every cold aisle opens, but those sealed before tonight.
+        private void UnlockAisles()
+        {
+            foreach (var notice in levelBuilder.GetComponentsInChildren<AisleDoorNotice>())
+            {
+                if (account.IsSealed(notice.Aisle)) continue;
+                notice.Door.IsLocked = false;
+                notice.enabled = false;
+            }
+        }
+
+        /// <summary>The door log was opened: the sealed aisles go to the tablet's log and rule their racks out.</summary>
+        public void ReadDoorLog()
+        {
+            if (!IsPlaying || account == null || !account.LoggedIn) return;
+            state.Log.RecordDoorLog(account.Sealed);
+            ReportClue(account.CreateExclusionClue());
+        }
+
+        /// <summary>His messages were opened: the row they point to goes to the tablet's log, the same clue the trace gives.</summary>
+        public void ReadMessages()
+        {
+            if (!IsPlaying || account == null || !account.LoggedIn) return;
+            bool first = !state.Log.MessageRow.HasValue;
+            state.Log.RecordMessageRow(account.HintRow);
+            quietClue = true;
+            ReportClue(new HallRowClue(account.HintRow));
+            quietClue = false;
+            if (first)
+            {
+                overlay.Toast(RunTexts.Fill(texts.messageRowClue, "technician", chatScript.Graph.Technician, "row", account.HintRow.ToString(CultureInfo.InvariantCulture)), ClueToastSeconds);
+            }
+        }
+
+        /// <summary>Puts his access to the cold aisles on the player's badge (only from inside the account).</summary>
+        public bool GrantAisleAccess() => IsPlaying && account != null && account.GrantAccess();
+
+        /// <summary>Debug: into the account and the aisles without the password.</summary>
+        public void DebugGrantAccess()
+        {
+            if (!IsPlaying || account == null) return;
+            account.CrackedLogin();
+            account.GrantAccess();
         }
 
         /// <summary>Sends a line of the Case log to Dispatch and brings the Chat to the front. False if it was sent before.</summary>
@@ -547,6 +623,8 @@ namespace ColdShutdown.Runtime
                     int other = runCase.Wiring.CableOf(power.Second);
                     return RunTexts.Fill(texts.powerClue, "first", Math.Min(one, other).ToString(CultureInfo.InvariantCulture),
                         "second", Math.Max(one, other).ToString(CultureInfo.InvariantCulture));
+                case ExclusionClue exclusion:
+                    return RunTexts.Fill(texts.exclusionClue, "aisles", string.Join(", ", exclusion.Aisles.Select(sealedAisle => sealedAisle.Code)));
                 case AisleClue aisle:
                     return RunTexts.Fill(texts.aisleClue, "first", aisle.First.Code, "second", aisle.Second.Code);
                 default:
@@ -556,9 +634,8 @@ namespace ColdShutdown.Runtime
 
         private void OnClueFound(IClue clue)
         {
-            // The tablet's log keeps the raw fact of the trace; the other clues come from readings that are logged as they are taken.
-            if (clue is HallRowClue row) state.Log.RecordRow(row.Row);
-            overlay.Toast(ClueSentence(clue), ClueToastSeconds);
+            // Every clue's raw facts are logged where they are found; a few say so in their own words.
+            if (!quietClue) overlay.Toast(ClueSentence(clue), ClueToastSeconds);
         }
 
         private void OnWrongDisconnect(RackId rack)
@@ -629,7 +706,7 @@ namespace ColdShutdown.Runtime
             if (runCase == null) return "No run.";
             string decoys = string.Join(", ", runCase.Decoys.Select(rack => rack.ToString()));
             return $"Seed {runCase.Seed}\nRogue rack: {runCase.RogueRack}\nRelay node: {runCase.RelayNode} (hot aisle {runCase.RelayAisle})\n" +
-                   $"Decoys: {decoys}\nStream jumper: {(state.Patch.Carrier < 0 ? "none (switch cooling down)" : (state.Patch.Carrier + 1).ToString())} " +
+                   $"Decoys: {decoys}\nAccount password: {account.Password}; sealed: {string.Join(", ", account.Sealed.Select(entry => entry.Aisle.Code))}\nStream jumper: {(state.Patch.Carrier < 0 ? "none (switch cooling down)" : (state.Patch.Carrier + 1).ToString())} " +
                    $"(rhythm {runCase.StreamRhythm})\nPower clue: {runCase.PowerFirst}, {runCase.PowerSecond}\nCables: " +
                    string.Join(", ", Enumerable.Range(1, runCase.Wiring.Count).Select(cable => $"{cable}={runCase.Wiring.NodeOfCable(cable).Code}")) +
                    $"\nHot aisles: {runCase.HotAisleFirst}, {runCase.HotAisleSecond}\nOpenable racks: {runCase.OpenableRacks.Count}\n" +

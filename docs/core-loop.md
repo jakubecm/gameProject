@@ -58,7 +58,7 @@ intersect in exactly one node, the rogue node.
 | Network (MeetMeRoom) | On the room's **notebook** (the existing prop): the uplink status (exfiltration %) and the **Trace** minigame (follow the outgoing stream back through the switches). **Throttle** is a gamble on the patch panel of the switch rack: pull the right cable and the copy slows for 60 s; pull a wrong one and a customer link drops, the AI notices and the copy speeds up | Hall row of the rogue node |
 | Power (PowerRoom) | The feeder cabinet's cables are **not labelled by node**; the wiring diagram (random order each run) is on the cabinet door. Put the **clamp meter** (a tool the player must find) on a cable and hold until the reading settles (2-3 s, the needle swings). The tablet logs "Cable 4: 412 A"; the player maps cables to nodes with the diagram. The panel display says all nominal (the lie) | Two high cables, i.e. rogue node + relay node (same band, can't be ranked) |
 | Cooling (CoolingPlant) | The **existing gauge panel** gets 12 dials (two rows of six), one per aisle return line, showing live values; hot needles creep up as the copy progresses. The digital controller display next to it lies | Two hot aisles (rogue aisle + relay aisle) |
-| Break room PC (Office) | Knowledge Base articles (procedures, how to tell rogue / relay / decoy, the failover rule, codes such as the workshop cage code). **Security app**: log in as the missing technician. His password can be found in the building (e.g. his dog's name on a photo plus a year from his calendar); the Password minigame is the slower fallback. Behind the login: the door log (aisles sealed, i.e. exclusions), his last messages (where he went) and his access to the aisle doors (locked until then) | Exclusions, a hint, aisle access |
+| Break room PC (Office) | Knowledge Base articles (procedures, how to tell rogue / relay / decoy, the failover rule, codes such as the workshop cage code). **Security app**: log in as the missing technician. His password can be found in the building (his dog's name on the locker photo plus the day ringed in his calendar, "bruno0312"); the Password minigame is the slower fallback. Behind the login: the door log (aisles sealed, i.e. exclusions), his last messages (where he went) and his access to the aisle doors (locked until then) | Exclusions, a hint, aisle access |
 | Workshop (replaces one StorageRoom) | The technician's bench and locker; the tools are in a cage with a keypad (code from the Knowledge Base, new each run) | IR thermometer, clamp meter; lore |
 | Security (SecurityOffice) | **Footage** minigame: scrub recordings, find the loop the AI hid, or the technician entering an aisle. Lockers (later) | Aisle, by another route |
 | Hall | Sweep with the **IR thermometer** (hold `T` / right mouse), open the 2-3 hot racks (`F`), inspect them (`E`: fans and load), connect the tablet to the management port: **Breach** runs on the tablet (the clock keeps running), then hold to cut network and power | The rack; win |
@@ -297,6 +297,17 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
   NOMINAL").
 - C4: security account: the technician's login (password findable in the world, Password minigame as fallback), door
   log exclusions, his last messages, aisle doors locked until his access is granted.
+
+  **Built (C4).** The password is the dog's name and the ringed day of December as ddMM; both are drawn per run, the name
+  as the caption under the photo in the workshop locker ("Bruno, 2024"), the day as a ring and a note on the calendar next
+  to it (`TechnicianAccount`, its own random stream). The **Security** app of both office computers opens on a login: type
+  the password (Enter logs in) or **Crack it** with the Password minigame. One account for both computers. Behind it:
+  **Door log** (three aisles sealed since before tonight, never the rogue rack's nor the relay's hot aisle: `ExclusionClue`,
+  logged in the tablet), **Messages** (they name the rogue node's hall row, the same `HallRowClue` as Trace; the corrupted
+  line reads "?2-?"), **Access** (puts his access on the player's badge). The cold aisle doors are locked from the start of
+  the run and say why when looked at; with access all open but the sealed ones, which stay shut. Without the account a run
+  cannot be finished. F1 has "Grant aisle access". Dispatch knows the technician stopped answering, not the password (a
+  second small-talk topic about them).
 - C5: real **Trace** minigame (replaces the placeholder).
 
   **Built (C5).** On the console. Three picks: the edge router, the core switch (the two cores and customers), the row

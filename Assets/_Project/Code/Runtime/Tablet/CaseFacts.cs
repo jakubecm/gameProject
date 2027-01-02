@@ -72,6 +72,18 @@ namespace ColdShutdown.Runtime
                 entries.Add(new Entry(3, RunTexts.Fill(texts.logRack, "rack", rack.Id.ToString(), "details", string.Join(" · ", details)), ChatFact.Rack(rack), message));
             }
 
+            foreach (var entry in log.SealedAisles)
+            {
+                string line = RunTexts.Fill(texts.logSealed, "day", entry.Day.ToString(CultureInfo.InvariantCulture), "aisle", entry.Aisle.Code);
+                entries.Add(new Entry(5, line, ChatFact.Note("sealed:" + entry.Aisle.Code), line));
+            }
+
+            if (log.MessageRow.HasValue)
+            {
+                string line = RunTexts.Fill(texts.logMessage, "row", log.MessageRow.Value.ToString(CultureInfo.InvariantCulture));
+                entries.Add(new Entry(6, line, ChatFact.Note("message"), line));
+            }
+
             foreach (var rack in log.Pulled)
             {
                 entries.Add(new Entry(4, RunTexts.Fill(texts.logPulled, "rack", rack.ToString()), ChatFact.Pulled(rack), RunTexts.Fill(texts.chatPulled, "rack", rack.ToString())));
