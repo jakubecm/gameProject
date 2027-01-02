@@ -257,6 +257,11 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
 - B3: coffee gives a stamina buff (e.g. +60 % capacity and faster recovery for 3 minutes); a subtle stamina bar shown only
   while sprinting or recovering; brewing takes real time from the run.
 
+  **Built (B3).** A cup from the break room's machine works once it has been drunk: for 180 s of play a full stamina bar
+  lasts 1.6 times longer and refills 1.5 times faster (`RunTuning.Coffee*`, `CaffeineBuff`); another cup only starts the
+  time again. The bar at the bottom of the view shows only while sprinting or recovering and fades out when full, with a
+  small cup beside it during the buff; there is no other body HUD. Brewing and drinking pause nothing.
+
 **Phase C - Active rooms and the real minigames**
 - C1: power room: feeder cabinet with unlabelled cables, per-run wiring diagram on its door, clamp meter hold-to-settle,
   raw readings in the Case log; the spawned feeder kiosks and panel are removed.

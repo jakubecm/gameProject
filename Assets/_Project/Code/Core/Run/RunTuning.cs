@@ -62,6 +62,17 @@ namespace ColdShutdown.Core
         /// <summary>The jumpers of the cross-connect cabinet the player can pull.</summary>
         public int PatchJumpers = 10;
 
+        // ---- Coffee ----
+
+        /// <summary>How long a cup of coffee works, in seconds of play.</summary>
+        public float CoffeeBuffSeconds = 180f;
+
+        /// <summary>How many times longer a full stamina bar lasts with a coffee (1.6 = 60 % more).</summary>
+        public float CoffeeSprintCapacity = 1.6f;
+
+        /// <summary>How many times faster stamina comes back with a coffee.</summary>
+        public float CoffeeStaminaRecovery = 1.5f;
+
         // ---- The case ----
 
         /// <summary>Decoy racks in the rogue aisle (hot only because their fans failed).</summary>
@@ -185,6 +196,7 @@ namespace ColdShutdown.Core
             TraceEasy.Validate();
             TraceNormal.Validate();
             TraceHard.Validate();
+            if (CoffeeBuffSeconds < 0f || CoffeeSprintCapacity < 1f || CoffeeStaminaRecovery < 1f) throw new ArgumentException("A coffee must not make the player worse.");
             BreachEasy.Validate();
             BreachNormal.Validate();
             BreachHard.Validate();

@@ -42,6 +42,8 @@ namespace ColdShutdown.Runtime
         private readonly ITopicMemory topicMemory = new FileTopicMemory();
         private IrThermometer thermometer;
         private ClampProbe clamp;
+        private StaminaBar staminaBar;
+        private FirstPersonController body;
         private RenderTexture diagramPhoto;
         private float traceLockedUntil;
         private RunCase runCase;
@@ -73,6 +75,9 @@ namespace ColdShutdown.Runtime
         public RunOverlay Overlay => overlay;
 
         public IrThermometer Thermometer => thermometer;
+
+        /// <summary>The stamina bar, once there is a player.</summary>
+        public StaminaBar StaminaBar => staminaBar;
 
         /// <summary>The network room's console, once the level is built.</summary>
         public ConsoleTerminal Console { get; internal set; }
@@ -194,6 +199,7 @@ namespace ColdShutdown.Runtime
             {
                 EnsureTablet();
                 EnsureHands();
+                EnsureBody();
             }
             ShowUnread();
             if (state == null || state.Phase != RunPhase.Playing) return;
@@ -280,6 +286,7 @@ namespace ColdShutdown.Runtime
                 station.Init(this, pair.Key, pair.Value);
             }
             StationSpawner.Spawn(this, builder);
+            foreach (var machine in builder.GetComponentsInChildren<CoffeeMachine>()) WatchCoffee(machine);
             EnsureTablet();
 
             RunPrepared?.Invoke(state);
@@ -325,6 +332,36 @@ namespace ColdShutdown.Runtime
             holder.transform.SetParent(camera.transform, false);
             hands = holder.AddComponent<HeldTools>();
             hands.Init(this, levelBuilder.Player.gameObject);
+        }
+
+        // The player's stamina follows the coffee in them, and has its bar.
+        private void EnsureBody()
+        {
+            if (body == null)
+            {
+                var player = levelBuilder != null ? levelBuilder.Player : null;
+                body = player != null ? player.GetComponentInChildren<FirstPersonController>(true) : null;
+                if (body == null) return;
+                if (staminaBar == null)
+                {
+                    staminaBar = new GameObject("Stamina Bar").AddComponent<StaminaBar>();
+                    staminaBar.transform.SetParent(transform, false);
+                }
+                staminaBar.Init(this, body);
+            }
+            body.SprintCapacity = state.Coffee.SprintCapacity;
+            body.StaminaRecovery = state.Coffee.StaminaRecovery;
+        }
+
+        // A cup is drunk when the machine is done with it; only then does it work.
+        private void WatchCoffee(CoffeeMachine machine)
+        {
+            var before = machine.State;
+            machine.StateChanged += now =>
+            {
+                if (before == CoffeeMachineState.Drinking && now == CoffeeMachineState.Idle && IsPlaying) state.Coffee.Drink();
+                before = now;
+            };
         }
 
         private static int NewSeed() => (Environment.TickCount ^ Guid.NewGuid().GetHashCode()) & int.MaxValue;
