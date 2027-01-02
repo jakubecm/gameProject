@@ -5,7 +5,8 @@ namespace ColdShutdown.Runtime
 {
     /// <summary>
     /// Spawns what the run adds to the rooms the level builder has built: the console's programs and the jumpers in the meet-me room
-    /// (network room, <see cref="NetworkRoomSetup"/>), the numbers and the wiring diagram in the power room (<see cref="PowerRoomSetup"/>), the tool bench
+    /// (network room, <see cref="NetworkRoomSetup"/>), the aisle names and lying screens in the cooling plant (<see cref="CoolingPlantSetup"/>),
+    /// the numbers and the wiring diagram in the power room (<see cref="PowerRoomSetup"/>), the tool bench
     /// and the return-line board. They are made at run time, never part of a prefab; for what stands on the floor each room's fittings are
     /// looked at to find free floor (<see cref="StationPlacer"/>).
     /// </summary>
@@ -36,7 +37,7 @@ namespace ColdShutdown.Runtime
                 }
                 if (room.Type == RoomType.MeetMeRoom) NetworkRoomSetup.Build(director, instance);
                 else if (room.Type == RoomType.PowerRoom) PowerRoomSetup.Build(director, instance);
-                else SpawnCoolingPlant(director, instance);
+                else CoolingPlantSetup.Build(director, instance);
             }
         }
 
@@ -104,45 +105,6 @@ namespace ColdShutdown.Runtime
             hit.size = bounds.size + new Vector3(0.04f, 0.04f, 0.04f);
             model.SetParent(hit.transform, true);
             hit.gameObject.AddComponent<ToolPickup>().Init(director, tool);
-        }
-
-        /// <summary>
-        /// The cooling plant: the return-line board (one dial per aisle, the north aisles on the top row, the south aisles below, one column per node
-        /// in the hall's order) by the door, where the plant's own pipes leave the wall free, and the plate "all readings nominal" over the lying
-        /// six-dial panel on the back wall.
-        /// </summary>
-        private static void SpawnCoolingPlant(RunDirector director, Transform room)
-        {
-            var placer = new StationPlacer(room);
-            var nodes = director.Case.Nodes;
-            var labels = new System.Collections.Generic.List<string>();
-            var aisles = new System.Collections.Generic.List<AisleId>();
-            foreach (var aisle in new[] { HallAisle.North, HallAisle.South })
-            {
-                foreach (var node in nodes)
-                {
-                    aisles.Add(new AisleId(node, aisle));
-                    labels.Add(aisles[aisles.Count - 1].Code);
-                }
-            }
-
-            var texts = director.Texts;
-            var size = new Vector2(StationKit.DialBoardWidth(nodes.Count), StationKit.DialBoardDepth);
-            if (placer.TryPlace(new Vector2(-1.9f, -5.5f), size, out var position, out float yaw))
-            {
-                var board = StationKit.CreateDialBoard(room, "Return Line Board", texts.returnBoardLabel, labels, nodes.Count, UiKit.Accent);
-                board.Root.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-                board.Root.AddComponent<ReturnLineBoard>().Init(director, aisles, board.Gauges);
-            }
-            else
-            {
-                Debug.LogWarning($"RunDirector: no free floor for the return-line board in {room.name}; it is not placed.", room);
-            }
-
-            // The panel on the back wall says everything is nominal; the plate is high up, clear of its pipes.
-            var plate = StationKit.CreateWallPlate(room, "Cooling Panel Plate", new Vector2(1.5f, 0.36f), new Color(0.35f, 0.9f, 0.45f), 30);
-            plate.Root.transform.SetLocalPositionAndRotation(new Vector3(0f, 2.25f, RoomContract.SmallRoomBackWall - 0.016f), Quaternion.Euler(0f, 180f, 0f));
-            plate.Label.text = texts.coolingPanelTitle + "\n" + texts.coolingPanelStatus;
         }
     }
 }

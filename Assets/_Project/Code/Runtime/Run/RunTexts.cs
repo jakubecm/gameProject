@@ -60,7 +60,6 @@ namespace ColdShutdown.Runtime
         public string hallRowClue;
         public string powerClue;
         public string aisleClue;
-        public string returnBoardLabel;
         public string returnBoardPrompt;
         public string returnBoardReadPrompt;
         public string coolingPanelTitle;

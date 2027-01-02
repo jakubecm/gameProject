@@ -477,7 +477,7 @@ namespace ColdShutdown.Runtime
         /// </summary>
         public AisleClue ReadReturnLines()
         {
-            state.Log.RecordReturnLines(runCase.Aisles.Select(aisle => (aisle, runCase.GetReturnLineTemperature(aisle))));
+            state.Log.RecordReturnLines(runCase.Aisles.Select(aisle => (aisle, runCase.GetReturnLineTemperature(aisle, state.Exfiltration))));
             var clue = runCase.CreateAisleClue();
             ReportClue(clue);
             return clue;

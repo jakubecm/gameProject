@@ -141,8 +141,11 @@ namespace ColdShutdown.Core
         /// <summary>The rogue aisle and the relay node's hot aisle both read in this band, independently, so they cannot be ranked.</summary>
         public ValueRange HotReturnLineTemperature = new ValueRange(46f, 56f);
 
-        /// <summary>What the return-line gauges can show (the needle's full sweep); the six dials of the cooling panel use the same scale.</summary>
-        public ValueRange ReturnLineGaugeScale = new ValueRange(20f, 60f);
+        /// <summary>How far a hot return line climbs while the copy runs: this share of the way from its first reading to the top of the hot band, at 100 %.</summary>
+        public float ReturnLineCreep = 0.8f;
+
+        /// <summary>What the return-line gauges can show, the needle's full sweep: the printed face of the cooling panel's dials (T_ThermometerDial).</summary>
+        public ValueRange ReturnLineGaugeScale = new ValueRange(0f, 120f);
 
         // ---- The night ----
 
@@ -174,6 +177,7 @@ namespace ColdShutdown.Core
             {
                 throw new ArgumentException("The return-line gauge scale must contain the normal and the hot band.");
             }
+            if (ReturnLineCreep < 0f || ReturnLineCreep > 1f) throw new ArgumentException("ReturnLineCreep must be between 0 and 1.");
             if (NormalReturnLineTemperature.Max >= HotReturnLineTemperature.Min) throw new ArgumentException("The normal and the hot return-line bands overlap.");
             if (StationLockSeconds < 0f || NetworkCutSeconds < 0f || PowerCutSeconds < 0f) throw new ArgumentException("Station times cannot be negative.");
             if (ClampSettleSeconds.Min <= 0f) throw new ArgumentException("ClampSettleSeconds must be above zero.");

@@ -284,6 +284,12 @@ Step 1 (prototype) and the funnel step (aisle clue, return-line board, IR thermo
   sequence is **the same throttle and cooldown**: while cooling down it does nothing.
 - C3: cooling plant: the existing gauge panel gets 12 live dials (two rows) and a lying controller display; the spawned
   return-line board is removed.
+
+  **Built (C3).** The back-wall panel has six pipes, one per node, each with two dials: the north aisle above, the south
+  below, labelled "B2-N". The needles are the truth, on the dials' printed 0-120 °C face (normal 26-36, hot 46-56); a hot
+  needle creeps towards the top of its band as the copy progresses (`RunTuning.ReturnLineCreep`). `E` on the panel logs
+  all twelve and gives the `AisleClue`. The lie is on the controller screens of the two heat exchangers ("RETURN LINES ALL
+  NOMINAL").
 - C4: security account: the technician's login (password findable in the world, Password minigame as fallback), door
   log exclusions, his last messages, aisle doors locked until his access is granted.
 - C5: real **Trace** minigame (replaces the placeholder).
