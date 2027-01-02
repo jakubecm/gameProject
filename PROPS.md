@@ -169,9 +169,10 @@ All racks 0.8 x 0.6 x 2.2 m (`Props.MeetRack*`): open black 19 inch frame (`Rack
 | `OdfRack` [Fibre] | optical distribution frame: 16 LC panels, 6 SFP+ panels (cages, transceivers), yellow and aqua cords | meet-me room |
 | `OdfRackSfp` [Fibre] | same frame, 16 SFP+ panels and 6 LC | meet-me room |
 | `CopperPatchRack` [Fibre] | 22 Cat6A panels of 24 RJ45 jacks, blue and white cords | meet-me room |
-| `CrossConnectCabinet` [Fibre] | frame closed in black panels behind a glass door (lever lock, no hinges): LC panels with status LEDs, duplex jumpers | meet-me room |
+| `CrossConnectCabinet` [Fibre] | frame closed in black panels behind a glass door (lever lock, no hinges): LC panels with status LEDs, duplex jumpers; sticker FXC-2 | meet-me room (3) |
+| `CrossConnectCabinetPatch` [Fibre] | the same cabinet with a glass door on a hinge (`CabinetDoor`, F) and a patch field of ten jumpers in two rows (1-5 over 6-10), each a yellow loop (`Jumper_<n>_Cord`) with an amber LED and its own box collider; root component `PatchCabinet`; colliders leave the front open; sticker FXC-1 | meet-me room, next to the console |
 | `FibreEntryPoint` [Fibre] | entrance cabinet 0.8 x 0.6 x 2.2, glazed door, ENTRY-1 sticker; inside a 48 V DC plant (earth bar, rectifier modules, controller with LCD `DeviceDisplay.Dc`, fuse panel, batteries) | meet-me room back wall, west |
-| `ConsoleRack` [Fibre] | rack closed at the sides and roof, no door: hall equipment around a 1U pull-out LCD console drawer (`RackConsole.cs`: slides, keyboard, folding display) | meet-me room back wall, east |
+| `ConsoleRack` [Fibre] | rack closed at the sides and roof, no door: hall equipment around a 1U pull-out LCD console drawer (`RackConsole.cs`: slides, keyboard, folding display) on the `Console` child, which starts shut and moves (`ConsoleDrawer`) and carries the screen canvas, view point and `ConsoleTerminal` | meet-me room back wall, east |
 
 Not props: the cable trays (`InfrastructureModels.CableTray`, `CableTrayBend`, `CableTrayRun`, `CableTrayEndCap`), the hangers (`FibreHangers`) and the vertical `FibreDuct` are built by `Rooms/MeetMeRoom.cs`.
 

@@ -92,6 +92,7 @@ namespace ColdShutdown.Core
             this.feederAmps = feederAmps;
             decoys = new HashSet<RackId>(decoyRacks);
             Wiring = FeederWiring.Create(nodes, seed);
+            StreamRhythm = BurstRhythm.Random(new Random(StableHash.Combine(seed, RhythmStream)));
         }
 
         public int Seed { get; }
@@ -271,6 +272,10 @@ namespace ColdShutdown.Core
             Tuning.ClampSettleSeconds.Lerp((float)new Random(StableHash.Combine(Seed, ClampStream + cable)).NextDouble());
 
         private const int ClampStream = 0x434C414D;
+        private const int RhythmStream = 0x52485954;
+
+        /// <summary>The burst rhythm of the AI's outgoing stream (its own random stream, so the rest of the case stays as it was).</summary>
+        public BurstRhythm StreamRhythm { get; }
 
         public RackKind GetKind(RackId rack)
         {

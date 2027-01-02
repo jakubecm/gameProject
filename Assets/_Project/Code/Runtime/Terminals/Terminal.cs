@@ -93,7 +93,7 @@ namespace ColdShutdown.Runtime
         public PasswordApp Password { get; private set; }
 
         /// <summary>The prompt over the computer: it offers to switch it on while it is off.</summary>
-        public string Prompt => desktop != null && desktop.Power == PowerState.Off ? DesktopTexts.TurnOnPrompt : DesktopTexts.UsePrompt;
+        public virtual string Prompt => desktop != null && desktop.Power == PowerState.Off ? DesktopTexts.TurnOnPrompt : DesktopTexts.UsePrompt;
 
         public float HoldDuration => 0f;
 
@@ -124,7 +124,7 @@ namespace ColdShutdown.Runtime
             desktop?.CloseAll();
         }
 
-        private void Update()
+        protected virtual void Update()
         {
             // Real time: the boot and the clock go on while the game is paused by a document.
             desktop?.Tick(Time.unscaledDeltaTime);
@@ -168,9 +168,9 @@ namespace ColdShutdown.Runtime
         {
             if (desktop != null || screen == null) return;
 
-            var look = theme != null ? theme : DesktopTheme.CreateDefault();
+            var look = CreateLook();
             Wallpaper = look.WallpaperFor(wallpaperIndex >= 0 ? wallpaperIndex : NextWallpaperKey());
-            desktop = new Desktop((RectTransform)screen.transform, look, startsOn, wallpaperPicture: Wallpaper);
+            desktop = new Desktop((RectTransform)screen.transform, look, startsOn, wallpaperPicture: Wallpaper, canShutDown: CanShutDown);
             BuildSecondScreen(look);
             desktop.PowerChanged += state =>
             {
@@ -178,6 +178,18 @@ namespace ColdShutdown.Runtime
                 PowerChanged?.Invoke(state);
             };
 
+            AddPrograms(desktop);
+        }
+
+        /// <summary>The colours and sizes of this computer's desktop.</summary>
+        protected virtual DesktopTheme CreateLook() => theme != null ? theme : DesktopTheme.CreateDefault();
+
+        /// <summary>False: the computer cannot be switched off.</summary>
+        protected virtual bool CanShutDown => true;
+
+        /// <summary>The programs on the desktop: here the office computer's.</summary>
+        protected virtual void AddPrograms(Desktop onto)
+        {
             if (webFile != null)
             {
                 Browser = new BrowserApp(WebLibrary.Parse(webFile.text));
@@ -225,8 +237,14 @@ namespace ColdShutdown.Runtime
         /// <summary>True while the second monitor shows the wallpaper (the computer is on).</summary>
         public bool SecondScreenLit => secondWallpaper != null && secondWallpaper.activeSelf;
 
+        /// <summary>Stands up at once, without the camera's way back (the run ended, the level is going).</summary>
+        public void LeaveNow()
+        {
+            if (IsInUse) Finish();
+        }
+
         /// <summary>Pressing E on the computer: it is switched on if it was off, and the player sits down.</summary>
-        public void Interact(Interactor user)
+        public virtual void Interact(Interactor user)
         {
             Build();
             desktop?.PowerOn();

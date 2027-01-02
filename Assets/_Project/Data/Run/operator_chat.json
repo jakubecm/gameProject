@@ -19,7 +19,7 @@
       {"id": "line", "say": ["It seems the AI has overtaken our telemetry data. I can only see the increased traffic in Wireshark. Everything else up here seems fine. Trust only what you measure, forward anything interesting to me."]}
     ]},
     {"id": "time_network", "kind": "script", "trigger": "time", "at": 75, "start": ["line"], "nodes": [
-      {"id": "line", "say": ["Try checking the network room. If something is leaving this building, you can trace where it comes from and at least narrow the search."]}
+      {"id": "line", "say": ["Try the network room. There's a console in the rack on the back wall: you can watch what's leaving the building there and trace it back to at least narrow the search."]}
     ]},
     {"id": "time_readings", "kind": "script", "trigger": "time", "at": 135, "start": ["line"], "nodes": [
       {"id": "line", "say": ["The screen here is acting like my wife, saying nothing's wrong. Whatever you read down there, send it up so I can update it at least."]}
@@ -32,6 +32,15 @@
     ]},
     {"id": "link_failed", "kind": "script", "trigger": "link_failed", "start": ["line"], "nodes": [
       {"id": "line", "say": ["Port refused. It opens again in 30 seconds."], "from": "system"}
+    ]},
+    {"id": "drop_1", "kind": "script", "trigger": "link_dropped", "delay": 3, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["My phone just lit up. Some accounting firm lost their line, they're very upset about it. That was you at the cross-connect, wasn't it? Watch the lights before you yank anything."]}
+    ]},
+    {"id": "drop_2", "kind": "script", "trigger": "link_dropped", "delay": 3, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["Another customer. A dentist this time, shouting about appointments. The stream's one blinks like the graph on the console does, not just whenever it feels like it."]}
+    ]},
+    {"id": "drop_3", "kind": "script", "trigger": "link_dropped", "delay": 2, "start": ["line"], "nodes": [
+      {"id": "line", "say": ["Customer down, again. I'm running out of ways to say \"planned maintenance\" at this hour.", "I've stopped picking up. Please stop making them call."]}
     ]},
     {"id": "copy_25", "kind": "script", "trigger": "exfiltration", "at": 0.25, "start": ["ask"], "nodes": [
       {"id": "ask", "say": ["What's the copy currently at? My screen says zero, which is cute."], "replies": [{"tone": "light", "say": ["{percent}%. Living the dream."], "next": ["l"], "rapport": 1}, {"tone": "plain", "say": ["It's at {percent}%."], "next": ["p"]}, {"tone": "worried", "say": ["{percent}% already. I don't like how fast that is."], "next": ["w"]}]},

@@ -12,7 +12,7 @@ namespace ColdShutdown.Editor
         /// <summary>
         /// The console rack of the meet-me room, 0.8 x 0.6 x 2.2 m, standing next to the entrance cabinet: the black rack frame closed at the sides and on the roof, no door, its front open.
         /// Filled with the hall's real equipment from the bottom (UPS, 2U and 1U disk servers, 3U servers, switches), a 1U pull-out LCD console drawer
-        /// (<see cref="AddConsoleDrawer"/>, at <see cref="ConsoleSlot"/>) and more servers above. It carries no cords; the pipe of the room stands on its roof and joins it to the tray.
+        /// (<see cref="AddConsoleDrawer"/>, at <see cref="ConsoleSlot"/>; it starts shut and is the room's computer) and more servers above. It carries no cords; the pipe of the room stands on its roof and joins it to the tray.
         /// The front faces +Z; the pivot is the middle of its footprint on the floor.
         /// </summary>
         [Model(Prop.ConsoleRack)]
@@ -45,10 +45,10 @@ namespace ColdShutdown.Editor
 
             var labels = new MeshBuilder();
             AddLabel(labels, new Vector3(0f, MeetRackHeight - 0.02f, MeetRackDepth / 2f), Vector3.left, Vector3.up, 0.14f, 0.035f, MeetLabel.Console);
-            AddConsoleDrawer(root, p, ConsoleSlot);
 
             p.Attach("Frame", root);
             labels.Attach("Labels", root, SurfaceMaterial.MeetLabels);
+            AddConsoleDrawer(root, ConsoleSlot);
             AddBoxCollider(root, new Vector3(0f, MeetRackHeight / 2f, 0.01f), new Vector3(MeetRackWidth, MeetRackHeight, 0.62f));
         }
     }

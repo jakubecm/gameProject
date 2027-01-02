@@ -137,6 +137,7 @@ namespace ColdShutdown.Editor
         VentUnit,
         SignHighVoltage,
         SignBattery,
+        CrossConnectCabinetPatch,
     }
 
     /// <summary>Marks the static method <c>void Build(Transform root)</c> that builds a <see cref="Prop"/>.</summary>

@@ -7,7 +7,8 @@ namespace ColdShutdown.Core
     /// advanced by <see cref="Tick"/>, no clock of its own.
     ///
     /// Rate (per second) = 1 / base duration, times the wrong-disconnect factor to the power of the number of wrong
-    /// disconnects, times the throttle multiplier while the uplink is throttled.
+    /// disconnects, times the throttle multiplier while the uplink is throttled, times the dropped-link factor for a while
+    /// after a customer link was dropped.
     /// </summary>
     public sealed class ExfiltrationClock
     {
@@ -17,6 +18,7 @@ namespace ColdShutdown.Core
         private double progress;
         private float throttleRemaining;
         private float cooldownRemaining;
+        private float dropRemaining;
 
         public ExfiltrationClock(RunTuning tuning = null)
         {
@@ -43,13 +45,19 @@ namespace ColdShutdown.Core
         /// <summary>Rate multiplier from wrong disconnects alone (1 at the start).</summary>
         public float DisconnectRateMultiplier => (float)Math.Pow(tuning.WrongDisconnectRateFactor, WrongDisconnects);
 
-        /// <summary>Rate multiplier now, throttle included. 1 = the base rate.</summary>
-        public float RateMultiplier => DisconnectRateMultiplier * (IsThrottled ? tuning.ThrottleRateMultiplier : 1f);
+        /// <summary>Customer links dropped at the cross-connect.</summary>
+        public int LinkDrops { get; private set; }
+
+        /// <summary>Seconds the copy still runs faster after the last dropped link.</summary>
+        public float LinkDropRemaining => dropRemaining;
+
+        /// <summary>Rate multiplier now, throttle and dropped link included. 1 = the base rate.</summary>
+        public float RateMultiplier => DisconnectRateMultiplier * (IsThrottled ? tuning.ThrottleRateMultiplier : 1f) * (dropRemaining > 0f ? tuning.LinkDropRateFactor : 1f);
 
         /// <summary>Progress per second now.</summary>
         public float RatePerSecond => RateMultiplier / tuning.BaseDurationSeconds;
 
-        /// <summary>Seconds until 100 % if nothing changes (the throttle ending is taken into account).</summary>
+        /// <summary>Seconds until 100 % if nothing changes (the throttle and a dropped link's effect ending are taken into account).</summary>
         public float SecondsLeft
         {
             get
@@ -57,14 +65,20 @@ namespace ColdShutdown.Core
                 if (IsComplete) return 0f;
                 double baseRate = DisconnectRateMultiplier / (double)tuning.BaseDurationSeconds;
                 double left = 1.0 - progress;
-                if (IsThrottled)
+                double seconds = 0.0;
+                double throttle = throttleRemaining;
+                double drop = dropRemaining;
+                while (throttle > 0.0 || drop > 0.0)
                 {
-                    double throttledRate = baseRate * tuning.ThrottleRateMultiplier;
-                    double inThrottle = throttledRate * throttleRemaining;
-                    if (inThrottle >= left) return (float)(left / throttledRate);
-                    return (float)(throttleRemaining + (left - inThrottle) / baseRate);
+                    double part = NextChange(throttle, drop, double.MaxValue);
+                    double rate = baseRate * Factor(throttle, drop);
+                    if (rate * part >= left) return (float)(seconds + left / rate);
+                    left -= rate * part;
+                    seconds += part;
+                    throttle = Math.Max(0.0, throttle - part);
+                    drop = Math.Max(0.0, drop - part);
                 }
-                return (float)(left / baseRate);
+                return (float)(seconds + left / baseRate);
             }
         }
 
@@ -78,11 +92,13 @@ namespace ColdShutdown.Core
             double baseRate = DisconnectRateMultiplier / (double)tuning.BaseDurationSeconds;
             double remaining = deltaSeconds;
 
-            if (throttleRemaining > 0f)
+            // Piece by piece: each piece ends where a throttle or a dropped link's effect ends.
+            while (remaining > 0.0 && (throttleRemaining > 0f || dropRemaining > 0f))
             {
-                double part = Math.Min(remaining, throttleRemaining);
-                progress += part * baseRate * tuning.ThrottleRateMultiplier;
+                double part = NextChange(throttleRemaining, dropRemaining, remaining);
+                progress += part * baseRate * Factor(throttleRemaining, dropRemaining);
                 throttleRemaining = Math.Max(0f, throttleRemaining - (float)part);
+                dropRemaining = Math.Max(0f, dropRemaining - (float)part);
                 remaining -= part;
             }
             progress += remaining * baseRate;
@@ -104,15 +120,14 @@ namespace ColdShutdown.Core
             return true;
         }
 
-        /// <summary>
-        /// The throttle sequence of an upload: the copy runs slower for the throttle time, whether the switch is cooling down or not. It does
-        /// not add to a throttle that is running (the longer of the two stays) and does not touch the switch's cooldown.
-        /// </summary>
-        public bool ThrottleByUpload()
+        /// <summary>A customer link was dropped at the cross-connect: progress jumps and the copy is faster for a while.</summary>
+        public void LinkDrop()
         {
-            if (IsComplete) return false;
-            throttleRemaining = Math.Max(throttleRemaining, tuning.ThrottleDurationSeconds);
-            return true;
+            if (IsComplete) return;
+            LinkDrops++;
+            dropRemaining = tuning.LinkDropSeconds;
+            progress += tuning.LinkDropJump;
+            Clamp();
         }
 
         /// <summary>The AI notices the player is close: progress jumps and the copy gets faster for good. Stacks.</summary>
@@ -130,6 +145,17 @@ namespace ColdShutdown.Core
             if (IsComplete || amount <= 0f) return;
             progress += amount;
             Clamp();
+        }
+
+        // The rate relative to the disconnect rate while the given effects have time left.
+        private double Factor(double throttle, double drop) =>
+            (throttle > 0.0 ? tuning.ThrottleRateMultiplier : 1.0) * (drop > 0.0 ? tuning.LinkDropRateFactor : 1.0);
+
+        private static double NextChange(double throttle, double drop, double remaining)
+        {
+            if (throttle > 0.0) remaining = Math.Min(remaining, throttle);
+            if (drop > 0.0) remaining = Math.Min(remaining, drop);
+            return remaining;
         }
 
         private void Clamp()

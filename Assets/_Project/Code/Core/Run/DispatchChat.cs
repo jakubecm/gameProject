@@ -93,6 +93,7 @@ namespace ColdShutdown.Core
 
             state.RunStarted += () => Queue(ChatTrigger.Start);
             state.ClueFound += _ => lastClue = state.ElapsedSeconds;
+            state.LinkDropped += QueueDrop;
         }
 
         /// <summary>What has been written, oldest first.</summary>
@@ -187,6 +188,17 @@ namespace ColdShutdown.Core
                 if (!notice && !used.Add(conversation.Id)) continue;
                 queue.Add(new Waiting { Conversation = conversation, Rack = rack, Due = state.ElapsedSeconds + conversation.Delay });
             }
+        }
+
+        // Every drop gets a word: the next of the file's lines for it, and the last one again when they are used up.
+        private void QueueDrop()
+        {
+            var lines = graph.Conversations.Where(conversation => conversation.Kind == ConversationKind.Script && conversation.Trigger == ChatTrigger.LinkDropped).ToList();
+            if (lines.Count == 0) return;
+
+            var next = lines.FirstOrDefault(conversation => !used.Contains(conversation.Id)) ?? lines[lines.Count - 1];
+            used.Add(next.Id);
+            queue.Add(new Waiting { Conversation = next, Due = state.ElapsedSeconds + next.Delay });
         }
 
         /// <summary>

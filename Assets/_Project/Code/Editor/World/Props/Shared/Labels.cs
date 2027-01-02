@@ -48,6 +48,7 @@ namespace ColdShutdown.Editor
             Battery,
             EarthBar,
             Caution,
+            CrossConnectSpare,
         }
 
         private static void AddLabel(MeshBuilder builder, Vector3 centre, Vector3 right, Vector3 up, float width, float height, MeetLabel label)

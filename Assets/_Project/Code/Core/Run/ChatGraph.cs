@@ -52,6 +52,9 @@ namespace ColdShutdown.Core
 
         LinkOpened,
         LinkFailed,
+
+        /// <summary>A customer link was dropped at the cross-connect: Dispatch hears of it from the customers. One conversation per drop.</summary>
+        LinkDropped,
     }
 
     /// <summary>

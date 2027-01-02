@@ -977,6 +977,7 @@ namespace ColdShutdown.Editor
             ("12V 100AH", "VRLA BATTERY", new Color(0.15f, 0.55f, 0.25f)),
             ("PE BAR", "EARTH BAR", new Color(0.2f, 0.65f, 0.25f)),
             ("CAUTION", "48V DC LIVE PARTS", new Color(0.95f, 0.8f, 0.05f)),
+            ("FXC-2", "CROSS-CONNECT", new Color(0.15f, 0.6f, 0.25f)),
         };
 
         /// <summary>The one 5 x 7 pixel font of every generated sticker and LCD.</summary>

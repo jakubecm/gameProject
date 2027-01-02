@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ColdShutdown.Core
 {
@@ -65,12 +66,15 @@ namespace ColdShutdown.Core
         private float lastExfiltration;
         private readonly Dictionary<RackId, BreachPuzzle> uploads = new Dictionary<RackId, BreachPuzzle>();
         private readonly Dictionary<RackId, int> uploadCounts = new Dictionary<RackId, int>();
+        private TraceHunt trace;
+        private int traces;
 
         public RunState(RunCase runCase, RunTuning tuning = null)
         {
             Case = runCase ?? throw new ArgumentNullException(nameof(runCase));
             Clock = new ExfiltrationClock(tuning ?? runCase.Tuning);
             Candidates = CandidateSet.All(runCase.Nodes);
+            Patch = new ThrottlePanel((tuning ?? runCase.Tuning).PatchJumpers, unchecked(runCase.Seed * 911 + 17), runCase.StreamRhythm);
         }
 
         public RunCase Case { get; }
@@ -80,6 +84,9 @@ namespace ColdShutdown.Core
         public ExfiltrationClock Clock { get; }
 
         public CandidateSet Candidates { get; }
+
+        /// <summary>The jumpers of the cross-connect cabinet.</summary>
+        public ThrottlePanel Patch { get; }
 
         /// <summary>What the player has measured and read (the tablet's Case app shows it).</summary>
         public RunLog Log { get; } = new RunLog();
@@ -118,6 +125,9 @@ namespace ColdShutdown.Core
         /// <summary>The uplink was throttled.</summary>
         public event Action Throttled;
 
+        /// <summary>A customer link was dropped at the cross-connect.</summary>
+        public event Action LinkDropped;
+
         /// <summary>A rack that was not the rogue rack was disconnected.</summary>
         public event Action<RackId> WrongDisconnect;
 
@@ -143,6 +153,7 @@ namespace ColdShutdown.Core
 
             ElapsedSeconds += deltaSeconds;
             Clock.Tick(deltaSeconds);
+            Patch.Update(Clock);
             RaiseExfiltrationChanged();
             if (Clock.IsComplete) End(RunPhase.Lost, RunEndReason.ExfiltrationComplete);
         }
@@ -167,8 +178,41 @@ namespace ColdShutdown.Core
         {
             RequirePlaying("throttle the uplink");
             if (!Clock.Throttle()) return false;
+            Patch.Update(Clock);
             Throttled?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// The player pulled a jumper of the cross-connect cabinet: the stream's one throttles the uplink, any other drops a customer link
+        /// (<see cref="ThrottlePanel.Pull"/>). A dropped link can lose the run.
+        /// </summary>
+        public JumperPull PullJumper(int jumper)
+        {
+            RequirePlaying("pull a jumper");
+            var result = Patch.Pull(jumper, Clock);
+            if (result == JumperPull.Throttled) Throttled?.Invoke();
+            else if (result == JumperPull.Dropped)
+            {
+                LinkDropped?.Invoke();
+                RaiseExfiltrationChanged();
+                if (Clock.IsComplete) End(RunPhase.Lost, RunEndReason.ExfiltrationComplete);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// The trace at the console: the same one as long as it is not finished (walking away is no new try); after a fail the next one is new.
+        /// </summary>
+        public TraceHunt OpenTrace()
+        {
+            RequirePlaying("start a trace");
+            if (trace != null && trace.State != TraceState.Failed) return trace;
+
+            var rows = Case.Nodes.Select(node => node.Row).Distinct().OrderBy(row => row).ToList();
+            var tuning = Case.Tuning;
+            int seed = unchecked(Seed * 613 + 29 + traces++);
+            return trace = TraceHunt.Create(tuning.TraceFor(tuning.Difficulty), rows, Case.RogueNode.Row, Case.RelayNode.Row, Case.StreamRhythm, seed);
         }
 
         /// <summary>
@@ -190,14 +234,11 @@ namespace ColdShutdown.Core
             return uploads[rack] = new BreachPuzzle(tuning.BreachFor(tuning.Difficulty), seed);
         }
 
-        /// <summary>An upload completed its throttle sequence (see <see cref="ExfiltrationClock.ThrottleByUpload"/>).</summary>
-        public bool ThrottleByUpload()
-        {
-            RequirePlaying("throttle the uplink");
-            if (!Clock.ThrottleByUpload()) return false;
-            Throttled?.Invoke();
-            return true;
-        }
+        /// <summary>
+        /// An upload completed its throttle sequence: the same throttle and cooldown as the cross-connect's. False (nothing happens) while the
+        /// uplink is throttled already or cooling down.
+        /// </summary>
+        public bool ThrottleByUpload() => Throttle();
 
         /// <summary>Adds copy progress at once (the debug menu). Can lose the run.</summary>
         public void AddExfiltration(float amount)

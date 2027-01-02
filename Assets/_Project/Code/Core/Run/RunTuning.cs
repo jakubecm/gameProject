@@ -51,6 +51,17 @@ namespace ColdShutdown.Core
         /// <summary>Rate multiplier added by each wrong disconnect; they stack (1.25, 1.5625, ...).</summary>
         public float WrongDisconnectRateFactor = 1.25f;
 
+        /// <summary>Progress added at once when a customer link is dropped at the cross-connect (0.03 = 3 %).</summary>
+        public float LinkDropJump = 0.03f;
+
+        /// <summary>Rate multiplier after a dropped link; it lasts <see cref="LinkDropSeconds"/> and does not stack.</summary>
+        public float LinkDropRateFactor = 1.15f;
+
+        public float LinkDropSeconds = 60f;
+
+        /// <summary>The jumpers of the cross-connect cabinet the player can pull.</summary>
+        public int PatchJumpers = 10;
+
         // ---- The case ----
 
         /// <summary>Decoy racks in the rogue aisle (hot only because their fans failed).</summary>
@@ -75,6 +86,16 @@ namespace ColdShutdown.Core
         public BreachSize BreachNormal = new BreachSize(5, 6, 3, 2);
 
         public BreachSize BreachHard = new BreachSize(6, 7, 4, 2);
+
+        /// <summary>Links per hop, strikes and the relay's lag per difficulty (the trace at the network room's console).</summary>
+        public TraceSize TraceEasy = new TraceSize(3, 3, 3, 3);
+
+        public TraceSize TraceNormal = new TraceSize(3, 4, 4, 3);
+
+        public TraceSize TraceHard = new TraceSize(4, 4, 4, 3, BurstRhythm.SlotSeconds);
+
+        public TraceSize TraceFor(Difficulty difficulty) =>
+            difficulty == Difficulty.Easy ? TraceEasy : difficulty == Difficulty.Hard ? TraceHard : TraceNormal;
 
         public BreachSize BreachFor(Difficulty difficulty) =>
             difficulty == Difficulty.Easy ? BreachEasy : difficulty == Difficulty.Hard ? BreachHard : BreachNormal;
@@ -144,6 +165,8 @@ namespace ColdShutdown.Core
             if (ThrottleDurationSeconds < 0f || ThrottleCooldownSeconds < 0f) throw new ArgumentException("Throttle times cannot be negative.");
             if (WrongDisconnectJump < 0f) throw new ArgumentException("WrongDisconnectJump cannot be negative.");
             if (WrongDisconnectRateFactor < 1f) throw new ArgumentException("WrongDisconnectRateFactor must be at least 1.");
+            if (LinkDropJump < 0f || LinkDropSeconds < 0f || LinkDropRateFactor < 1f) throw new ArgumentException("The penalty of a dropped link is not valid.");
+            if (PatchJumpers < 2) throw new ArgumentException("PatchJumpers must be at least 2.");
             if (MinDecoys < 0 || MaxDecoys < MinDecoys) throw new ArgumentException("Decoy counts are not valid.");
             if (MaxDecoys > HallContract.PodRackSlots - 5) throw new ArgumentException("There are not enough racks in an aisle for that many decoys.");
             if (ExtraOpenableRacks < 0) throw new ArgumentException("ExtraOpenableRacks cannot be negative.");
@@ -155,6 +178,9 @@ namespace ColdShutdown.Core
             if (StationLockSeconds < 0f || NetworkCutSeconds < 0f || PowerCutSeconds < 0f) throw new ArgumentException("Station times cannot be negative.");
             if (ClampSettleSeconds.Min <= 0f) throw new ArgumentException("ClampSettleSeconds must be above zero.");
             if (ClampReach <= 0f) throw new ArgumentException("ClampReach must be above zero.");
+            TraceEasy.Validate();
+            TraceNormal.Validate();
+            TraceHard.Validate();
             BreachEasy.Validate();
             BreachNormal.Validate();
             BreachHard.Validate();

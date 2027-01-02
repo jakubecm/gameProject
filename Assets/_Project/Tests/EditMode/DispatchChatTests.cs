@@ -94,6 +94,20 @@ namespace ColdShutdown.Tests.EditMode
 
         private static string[] Ids(DispatchChat chat) => chat.Messages.Select(message => message.Id).ToArray();
 
+        [Test]
+        public void EveryDroppedLink_GetsALine_TheLastOneAgainWhenTheyRunOut()
+        {
+            var run = Run();
+            var chat = Begin(run, Graph(Script("first", ChatTrigger.LinkDropped, "one"), Script("second", ChatTrigger.LinkDropped, "two")));
+            for (int pulled = 0; pulled < 3; pulled++)
+            {
+                int wrong = Enumerable.Range(0, run.Patch.Count).First(i => i != run.Patch.Carrier && !run.Patch.IsOut(i));
+                Assert.AreEqual(JumperPull.Dropped, run.PullJumper(wrong));
+                Play(run, chat, 5f);
+            }
+            CollectionAssert.AreEqual(new[] { "first/line", "second/line", "second/line" }, Ids(chat));
+        }
+
         // ---------------------------------------------------------------- choosing small talk
 
         [Test]
